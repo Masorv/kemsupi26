@@ -1,0 +1,15 @@
+#!/bin/sh
+
+if [ -z "$1" ]; then
+    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+        -File "./scripts/generate-commit.ps1"
+else
+    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+        -File "./scripts/generate-commit.ps1" -MessageFile "$1" -MessageSource "$2"
+fi
+
+if [ $? -ne 0 ]; then
+    echo "Hook failed. Enter commit message manually." >&2
+fi
+
+exit 0
