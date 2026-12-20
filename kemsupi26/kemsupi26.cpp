@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 #include <conio.h>
+#include <windows.h>
+#include <thread>
+#include <chrono>
 
 using namespace std;
 
@@ -19,15 +22,20 @@ enum blockType {
 };
 
 int main() {
-  vector <vector<blockType>> grid (10, vector<blockType> (10));
-  vector <pair <int, int>> objectCoordinates (64);
+  int rowsNumber, columnsNumber;
 
-  objectCoordinates[0].first = 4;
-  objectCoordinates[0].second = 5;
+  cout << "Please, input numbers of rows and columns: ";
+  cin >> rowsNumber >> columnsNumber;
 
-  for (int row = 0; row < 10; ++row) {
-    for (int column = 0; column < 10; ++column) {
-      if (row == 0 || row == 9 || column == 0 || column == 9) {
+  vector <vector<blockType>> grid (rowsNumber, vector<blockType> (columnsNumber));
+  vector <pair <int, int>> objectCoordinates ((rowsNumber - 2) * (columnsNumber - 2));
+
+  objectCoordinates[0].first = rowsNumber / 2;
+  objectCoordinates[0].second = columnsNumber / 2;
+
+  for (int row = 0; row < rowsNumber; ++row) {
+    for (int column = 0; column < columnsNumber; ++column) {
+      if (row == 0 || row == rowsNumber - 1 || column == 0 || column == columnsNumber - 1) {
         grid[row][column] = wall;
       } else {
         grid[row][column] = emptySpace;
@@ -37,11 +45,11 @@ int main() {
 
   grid[objectCoordinates[0].first][objectCoordinates[0].second] = snakeHead;
 
-  int inputCode;
+  int inputCode = 10000;
 
   while ((true)) {
-    for (int row = 0; row < 10; ++row) {
-      for (int column = 0; column < 10; ++column) {
+    for (int row = 0; row < rowsNumber; ++row) {
+      for (int column = 0; column < columnsNumber; ++column) {
         switch (grid[row][column]) {
           case wall:
             cout << '#';
@@ -66,48 +74,81 @@ int main() {
       cout << '\n';
     }
 
-    inputCode = _getch();
-
-    if (inputCode == 224 || inputCode == 0) {
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    if (_kbhit()) {
       inputCode = _getch();
+
+      if (inputCode == 224 || inputCode == 0) {
+        inputCode = _getch();
+        switch (inputCode) {
+          case 72:
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
+            --objectCoordinates[0].first;
+            break;
+          case 80:
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
+            ++objectCoordinates[0].first;
+            break;
+          case 75:
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
+            --objectCoordinates[0].second;
+            break;
+          case 77:
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
+            ++objectCoordinates[0].second;
+            break;
+          default:
+            break;
+        }
+      } else {
+        switch (inputCode) {
+          case 'w':
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
+            --objectCoordinates[0].first;
+            break;
+          case 's':
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
+            ++objectCoordinates[0].first;
+            break;
+          case 'a':
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
+            --objectCoordinates[0].second;
+            break;
+          case 'd':
+            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
+            ++objectCoordinates[0].second;
+            break;
+          default:
+            break;
+        }
+      }
+    } else {
       switch (inputCode) {
         case 72:
+        case 'w':
           swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
           --objectCoordinates[0].first;
           break;
         case 80:
+        case 's':
           swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
           ++objectCoordinates[0].first;
           break;
         case 75:
+        case 'a':
           swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
           --objectCoordinates[0].second;
           break;
         case 77:
+        case 'd':
           swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
           ++objectCoordinates[0].second;
           break;
-      }
-    } else {
-      switch (inputCode) {
-      case 'w':
-        swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
-        --objectCoordinates[0].first;
-        break;
-      case 's':
-        swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
-        ++objectCoordinates[0].first;
-        break;
-      case 'a':
-        swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
-        --objectCoordinates[0].second;
-        break;
-      case 'd':
-        swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
-        ++objectCoordinates[0].second;
-        break;
+        default:
+          break;
       }
     }
+    system("cls");
   }
 
   return 0;
