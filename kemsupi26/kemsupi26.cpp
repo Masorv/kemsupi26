@@ -11,6 +11,7 @@
 #include <thread>
 #include <chrono>
 #include <random>
+#include <stdexcept>
 
 using namespace std;
 
@@ -25,13 +26,24 @@ enum blockType {
 void snakeBodyMovement(vector <vector<blockType>>& grid, vector <pair <int, int>>& objectCoordinates) {
   pair <int, int> temporarySwapPair = objectCoordinates[0];
   pair <int, int> temporarySwapPair1;
+
   for (int objectIndex = 1; objectIndex < 5; ++objectIndex) {
-    swap(grid[objectCoordinates[objectIndex].first][objectCoordinates[objectIndex].second], grid[objectCoordinates[objectIndex - 1].first][objectCoordinates[objectIndex - 1].second]);
+    swap(
+      grid[objectCoordinates[objectIndex].first][objectCoordinates[objectIndex].second], 
+      grid[objectCoordinates[objectIndex - 1].first][objectCoordinates[objectIndex - 1].second]
+    );
   }
+
   for (int objectIndex = 1; objectIndex < 5; ++objectIndex) {
     temporarySwapPair1 = objectCoordinates[objectIndex];
     objectCoordinates[objectIndex] = temporarySwapPair;
     temporarySwapPair = temporarySwapPair1;
+  }
+}
+
+void validateGridSize(int rows, int columns) {
+  if (rows < 11 || columns < 3) {
+    throw invalid_argument("The grid is too small!");
   }
 }
 
@@ -40,6 +52,15 @@ int main() {
 
   cout << "Please, input numbers of rows and columns: ";
   cin >> rowsNumber >> columnsNumber;
+
+  try {
+    validateGridSize(rowsNumber, columnsNumber);
+  } catch (const exception& error) {
+    cout << error.what() << '\n';
+    return 1;
+  }
+  
+  
 
   vector <vector<blockType>> grid (rowsNumber, vector<blockType> (columnsNumber));
   vector <pair <int, int>> objectCoordinates ((rowsNumber - 2) * (columnsNumber - 2));
@@ -57,6 +78,7 @@ int main() {
   for (int objectIndex = 0; objectIndex < 5; ++objectIndex) {
     objectCoordinates[objectIndex].first = rowsNumber / 2 + objectIndex;
     objectCoordinates[objectIndex].second = columnsNumber / 2;
+
     if (objectIndex == 0) {
       grid[objectCoordinates[objectIndex].first][objectCoordinates[objectIndex].second] = snakeHead;
     } else {
@@ -64,9 +86,9 @@ int main() {
     }
   }
 
-  int inputCode = 10000;
+  int inputCode = 0, directionRow = -1, directionColumn = 0, newDirectionRow, newDirectionColumn, nextRow, nextColumn;
+  bool isMoving = false;
 
-  // Бляяяяяяяяяяяяяяяяяяяя
   while ((true)) {
     for (int row = 0; row < rowsNumber; ++row) {
       for (int column = 0; column < columnsNumber; ++column) {
@@ -94,6 +116,7 @@ int main() {
     }
 
     std::this_thread::sleep_for(std::chrono::seconds(1));
+
     if (_kbhit()) {
       inputCode = _getch();
 
@@ -101,86 +124,84 @@ int main() {
         inputCode = _getch();
         switch (inputCode) {
           case 72:
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
-            snakeBodyMovement(grid, objectCoordinates);
-            --objectCoordinates[0].first;
+            inputCode = 'w';
             break;
           case 80:
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
-            snakeBodyMovement(grid, objectCoordinates);
-            ++objectCoordinates[0].first;
+            inputCode = 's';
             break;
           case 75:
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
-            snakeBodyMovement(grid, objectCoordinates);
-            --objectCoordinates[0].second;
+            inputCode = 'a';
             break;
           case 77:
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
-            snakeBodyMovement(grid, objectCoordinates);
-            ++objectCoordinates[0].second;
+            inputCode = 'd';
             break;
           default:
-            break;
-        }
-      } else {
-        switch (inputCode) {
-          case 'w':
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
-            snakeBodyMovement(grid, objectCoordinates);
-            --objectCoordinates[0].first;
-            break;
-          case 's':
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
-            snakeBodyMovement(grid, objectCoordinates);
-            ++objectCoordinates[0].first;
-            break;
-          case 'a':
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
-            snakeBodyMovement(grid, objectCoordinates);
-            --objectCoordinates[0].second;
-            break;
-          case 'd':
-            swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
-            snakeBodyMovement(grid, objectCoordinates);
-            ++objectCoordinates[0].second;
-            break;
-          default:
+            inputCode = 0;
             break;
         }
       }
-    } else {
+
+      if (inputCode == 27) {
+        break;
+      }
+
+      newDirectionRow = 0;
+      newDirectionColumn = 0;
+
       switch (inputCode) {
-        case 72:
         case 'w':
-          swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first - 1][objectCoordinates[0].second]);
-          snakeBodyMovement(grid, objectCoordinates);
-          --objectCoordinates[0].first;
+          newDirectionRow = -1;
           break;
-        case 80:
         case 's':
-          swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first + 1][objectCoordinates[0].second]);
-          snakeBodyMovement(grid, objectCoordinates);
-          ++objectCoordinates[0].first;
+          newDirectionRow = 1;
           break;
-        case 75:
         case 'a':
-          swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second - 1]);
-          snakeBodyMovement(grid, objectCoordinates);
-          --objectCoordinates[0].second;
+          newDirectionColumn = -1;
           break;
-        case 77:
         case 'd':
-          swap(grid[objectCoordinates[0].first][objectCoordinates[0].second], grid[objectCoordinates[0].first][objectCoordinates[0].second + 1]);
-          snakeBodyMovement(grid, objectCoordinates);
-          ++objectCoordinates[0].second;
+          newDirectionColumn = 1;
           break;
         default:
           break;
       }
+
+      if (newDirectionRow != 0 || newDirectionColumn != 0) {
+        if (newDirectionRow != -directionRow || newDirectionColumn != -directionColumn) {
+
+          directionRow = newDirectionRow;
+          directionColumn = newDirectionColumn;
+          isMoving = true;
+        }
+      }
     }
-    if (inputCode == 27) {
-      break;
+    
+    if (isMoving) {
+      nextRow = objectCoordinates[0].first + directionRow;
+      nextColumn = objectCoordinates[0].second + directionColumn;
+
+      if (grid[nextRow][nextColumn] == wall) {
+
+        cout << "\nGame Over! Wall colision.\n";
+        break;
+
+      } else if (grid[nextRow][nextColumn] == snakeBody) {
+
+        cout << "\nGame Over! Body colision.\n";
+        break;
+
+      } else {
+
+        swap(
+          grid[objectCoordinates[0].first][objectCoordinates[0].second],
+          grid[nextRow][nextColumn]
+        );
+
+        snakeBodyMovement(grid, objectCoordinates);
+
+        objectCoordinates[0].first = nextRow;
+        objectCoordinates[0].second = nextColumn;
+      }
+
     }
     system("cls");
   }
