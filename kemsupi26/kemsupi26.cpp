@@ -23,54 +23,73 @@ enum tileType {
   emptySpace
 };
 
-void snakeBodyMovement(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates) {
+void moveSnake(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates, int& nextRow, int& nextColumn, int& snakeLength) {
+  swap(
+    grid[objectCoordinates[0].first][objectCoordinates[0].second],
+    grid[nextRow][nextColumn]
+  );
+
   pair <int, int> temporarySwapPair = objectCoordinates[0];
   pair <int, int> temporarySwapPair1;
 
-  for (int objectIndex = 1; objectIndex < 5; ++objectIndex) {
+  for (int objectIndex = 1; objectIndex < snakeLength; ++objectIndex) {
     swap(
-      grid[objectCoordinates[objectIndex].first][objectCoordinates[objectIndex].second], 
+      grid[objectCoordinates[objectIndex].first][objectCoordinates[objectIndex].second],
       grid[objectCoordinates[objectIndex - 1].first][objectCoordinates[objectIndex - 1].second]
     );
   }
 
-  for (int objectIndex = 1; objectIndex < 5; ++objectIndex) {
+  for (int objectIndex = 1; objectIndex < snakeLength; ++objectIndex) {
     temporarySwapPair1 = objectCoordinates[objectIndex];
     objectCoordinates[objectIndex] = temporarySwapPair;
     temporarySwapPair = temporarySwapPair1;
   }
+
+  objectCoordinates[0].first = nextRow;
+  objectCoordinates[0].second = nextColumn;
 }
 
-void generateApple(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates, int& rowsNumber, int& columnsNumber) {
+pair <int, int> generateRandomBlock(vector <vector<tileType>>& grid, int& rowsNumber, int& columnsNumber, tileType objectType) {
 
-  random_device appleGen;
-  mt19937 gen(appleGen());
-  uniform_int_distribution<int> rowsDistribution(0, rowsNumber - 1);
-  uniform_int_distribution<int> columnsDistribution(0, columnsNumber - 1);
+  vector <pair <int, int>> emptyCells;
 
-  objectCoordinates.back().first = rowsDistribution(gen);
-  objectCoordinates.back().second = rowsDistribution(gen);
-
-  while (true) {
-    for (int objectIndex = 0; objectIndex < 5; ++objectIndex) {
-      if (objectCoordinates[objectIndex] == objectCoordinates.back()
-        || grid[objectCoordinates.back().first][objectCoordinates.back().second] == wall) {
-
-        objectCoordinates.back().first = rowsDistribution(gen);
-        objectCoordinates.back().second = rowsDistribution(gen);
-
-        continue;
+  for (int row = 1; row < rowsNumber; ++row) {
+    for (int column = 1; column < columnsNumber; ++column) {
+      if (grid[row][column] == emptySpace) {
+        emptyCells.push_back({ row, column });
       }
     }
-    break;
   }
-  grid[objectCoordinates.back().first][objectCoordinates.back().second] = apple;
+
+  if (emptyCells.empty()) {
+    return { -1, -1 };
+  }
+
+  mt19937 gen(random_device{}());
+
+  uniform_int_distribution <int> cellDistribution(0, emptyCells.size());
+
+  pair<int, int> coordinates = emptyCells[cellDistribution(gen)];
+
+  grid[coordinates.first][coordinates.second] = objectType;
+
+  return coordinates;
 }
 
+bool generateApple(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates, int& rowsNumber, int& columnsNumber) {
+  objectCoordinates.back() = generateRandomBlock(grid, rowsNumber, columnsNumber, apple);
 
+  return objectCoordinates.back().first != -1;
+}
+
+bool generateWall(vector <vector<tileType>>& grid, int& rowsNumber, int& columnsNumber) {
+  pair <int, int> wallCoordinates = generateRandomBlock(grid, rowsNumber, columnsNumber, wall);
+
+  return wallCoordinates.first != -1;
+}
 
 int main() {
-  int rowsNumber, columnsNumber;
+  int rowsNumber, columnsNumber, snakeLength = 5;
 
   cout << "Please, input numbers of rows and columns (min rows = 11, min columns = 3): ";
   cin >> rowsNumber >> columnsNumber;
@@ -94,7 +113,7 @@ int main() {
     }
   }
 
-  for (int objectIndex = 0; objectIndex < 5; ++objectIndex) {
+  for (int objectIndex = 0; objectIndex < snakeLength; ++objectIndex) {
     objectCoordinates[objectIndex].first = rowsNumber / 2 + objectIndex;
     objectCoordinates[objectIndex].second = columnsNumber / 2;
 
@@ -109,10 +128,12 @@ int main() {
 
   int inputCode = 0, directionRow = -1, directionColumn = 0, newDirectionRow, newDirectionColumn, nextRow, nextColumn, score = 0;
   bool isMoving = false;
+  pair<int, int> tailCoordinates;
 
   while ((true)) {
 
-    cout << "\nYour score is " << score << '\n';
+    cout << "\nYour score is " << score << '\n'
+      << "Snake length is " << snakeLength << '\n';
 
     for (int row = 0; row < rowsNumber; ++row) {
       for (int column = 0; column < columnsNumber; ++column) {
@@ -217,31 +238,34 @@ int main() {
 
         ++score;
 
-        generateApple(grid, objectCoordinates, rowsNumber, columnsNumber);
+        if (!generateApple(grid, objectCoordinates, rowsNumber, columnsNumber)) {
+          cout << "\nYou win! No empty cells left.\n";
+          break;
+        }
 
         grid[nextRow][nextColumn] = emptySpace;
 
-        swap(
-          grid[objectCoordinates[0].first][objectCoordinates[0].second],
-          grid[nextRow][nextColumn]
-        );
+        tailCoordinates = objectCoordinates[snakeLength - 1];
 
-        snakeBodyMovement(grid, objectCoordinates);
+        moveSnake(grid, objectCoordinates, nextRow, nextColumn, snakeLength);
 
-        objectCoordinates[0].first = nextRow;
-        objectCoordinates[0].second = nextColumn;
+        if (score % 5 == 0) {
+          objectCoordinates[snakeLength] = tailCoordinates;
+
+          grid[tailCoordinates.first][tailCoordinates.second] = snakeBody;
+
+          ++snakeLength;
+
+          if (!generateWall(grid, rowsNumber, columnsNumber)) {
+            cout << "\nYou win! No empty cells left.\n";
+            break;
+          }
+        }
 
       } else {
 
-        swap(
-          grid[objectCoordinates[0].first][objectCoordinates[0].second],
-          grid[nextRow][nextColumn]
-        );
+        moveSnake(grid, objectCoordinates, nextRow, nextColumn, snakeLength);
 
-        snakeBodyMovement(grid, objectCoordinates);
-
-        objectCoordinates[0].first = nextRow;
-        objectCoordinates[0].second = nextColumn;
       }
 
     }
