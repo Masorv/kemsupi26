@@ -15,7 +15,7 @@
 
 using namespace std;
 
-enum blockType {
+enum tileType {
   wall,
   snakeHead,
   snakeBody,
@@ -23,7 +23,7 @@ enum blockType {
   emptySpace
 };
 
-void snakeBodyMovement(vector <vector<blockType>>& grid, vector <pair <int, int>>& objectCoordinates) {
+void snakeBodyMovement(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates) {
   pair <int, int> temporarySwapPair = objectCoordinates[0];
   pair <int, int> temporarySwapPair1;
 
@@ -41,29 +41,48 @@ void snakeBodyMovement(vector <vector<blockType>>& grid, vector <pair <int, int>
   }
 }
 
-void validateGridSize(int rows, int columns) {
-  if (rows < 11 || columns < 3) {
-    throw invalid_argument("The grid is too small!");
+void generateApple(vector <vector<tileType>>& grid, vector <pair <int, int>>& objectCoordinates, int& rowsNumber, int& columnsNumber) {
+
+  random_device appleGen;
+  mt19937 gen(appleGen());
+  uniform_int_distribution<int> rowsDistribution(0, rowsNumber - 1);
+  uniform_int_distribution<int> columnsDistribution(0, columnsNumber - 1);
+
+  objectCoordinates.back().first = rowsDistribution(gen);
+  objectCoordinates.back().second = rowsDistribution(gen);
+
+  while (true) {
+    for (int objectIndex = 0; objectIndex < 5; ++objectIndex) {
+      if (objectCoordinates[objectIndex] == objectCoordinates.back()
+        || grid[objectCoordinates.back().first][objectCoordinates.back().second] == wall) {
+
+        objectCoordinates.back().first = rowsDistribution(gen);
+        objectCoordinates.back().second = rowsDistribution(gen);
+
+        continue;
+      }
+    }
+    break;
   }
+  grid[objectCoordinates.back().first][objectCoordinates.back().second] = apple;
 }
+
+
 
 int main() {
   int rowsNumber, columnsNumber;
 
-  cout << "Please, input numbers of rows and columns: ";
+  cout << "Please, input numbers of rows and columns (min rows = 11, min columns = 3): ";
   cin >> rowsNumber >> columnsNumber;
 
-  try {
-    validateGridSize(rowsNumber, columnsNumber);
-  } catch (const exception& error) {
-    cout << error.what() << '\n';
-    return 1;
+  while (rowsNumber < 11 || columnsNumber < 3) {
+    cout << ("The grid is too small!");
+    cout << "Please, input numbers of rows and columns: ";
+    cin >> rowsNumber >> columnsNumber;
   }
-  
-  
 
-  vector <vector<blockType>> grid (rowsNumber, vector<blockType> (columnsNumber));
-  vector <pair <int, int>> objectCoordinates ((rowsNumber - 2) * (columnsNumber - 2));
+  vector <vector<tileType>> grid (rowsNumber, vector<tileType> (columnsNumber));
+  vector <pair <int, int>> objectCoordinates (rowsNumber * columnsNumber);
 
   for (int row = 0; row < rowsNumber; ++row) {
     for (int column = 0; column < columnsNumber; ++column) {
@@ -86,10 +105,15 @@ int main() {
     }
   }
 
-  int inputCode = 0, directionRow = -1, directionColumn = 0, newDirectionRow, newDirectionColumn, nextRow, nextColumn;
+  generateApple(grid, objectCoordinates, rowsNumber, columnsNumber);
+
+  int inputCode = 0, directionRow = -1, directionColumn = 0, newDirectionRow, newDirectionColumn, nextRow, nextColumn, score = 0;
   bool isMoving = false;
 
   while ((true)) {
+
+    cout << "\nYour score is " << score << '\n';
+
     for (int row = 0; row < rowsNumber; ++row) {
       for (int column = 0; column < columnsNumber; ++column) {
         switch (grid[row][column]) {
@@ -115,7 +139,7 @@ int main() {
       cout << '\n';
     }
 
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
     if (_kbhit()) {
       inputCode = _getch();
@@ -188,6 +212,24 @@ int main() {
 
         cout << "\nGame Over! Body colision.\n";
         break;
+
+      } else if (grid[nextRow][nextColumn] == apple) {
+
+        ++score;
+
+        generateApple(grid, objectCoordinates, rowsNumber, columnsNumber);
+
+        grid[nextRow][nextColumn] = emptySpace;
+
+        swap(
+          grid[objectCoordinates[0].first][objectCoordinates[0].second],
+          grid[nextRow][nextColumn]
+        );
+
+        snakeBodyMovement(grid, objectCoordinates);
+
+        objectCoordinates[0].first = nextRow;
+        objectCoordinates[0].second = nextColumn;
 
       } else {
 
