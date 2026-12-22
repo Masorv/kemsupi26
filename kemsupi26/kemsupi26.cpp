@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 #include <conio.h>
-#include <windows.h>
 #include <thread>
 #include <chrono>
 #include <random>
@@ -67,7 +66,7 @@ pair <int, int> generateRandomBlock(vector <vector<tileType>>& grid, int& rowsNu
 
   mt19937 gen(random_device{}());
 
-  uniform_int_distribution <int> cellDistribution(0, emptyCells.size());
+  uniform_int_distribution <int> cellDistribution(0, emptyCells.size() - 1);
 
   pair<int, int> coordinates = emptyCells[cellDistribution(gen)];
 
@@ -89,10 +88,31 @@ bool generateWall(vector <vector<tileType>>& grid, int& rowsNumber, int& columns
 }
 
 int main() {
-  int rowsNumber, columnsNumber, snakeLength = 5;
+  int rowsNumber, columnsNumber, snakeLength = 5, movedCells = 0;
+  bool wallMode = false, wrapMode = false, rotationMode = false;
 
   cout << "Please, input numbers of rows and columns (min rows = 11, min columns = 3): ";
   cin >> rowsNumber >> columnsNumber;
+
+  cout << "\nSelect game modes (0 - disabled, 1 - enabled):\n";
+
+  cout << "Wall mode: ";
+  cin >> wallMode;
+
+  cout << "Wrap mode: ";
+  cin >> wrapMode;
+
+  cout << "Rotation mode: ";
+  cin >> rotationMode;
+
+  try {
+    if (!cin) {
+      throw invalid_argument("Invalid mode selection");
+    }
+  } catch (const invalid_argument& error) {
+    cout << error.what() << '\n';
+    return 2;
+  }
 
   while (rowsNumber < 11 || columnsNumber < 3) {
     cout << ("The grid is too small!");
@@ -105,7 +125,7 @@ int main() {
 
   for (int row = 0; row < rowsNumber; ++row) {
     for (int column = 0; column < columnsNumber; ++column) {
-      if (row == 0 || row == rowsNumber - 1 || column == 0 || column == columnsNumber - 1) {
+      if (!wrapMode && (row == 0 || row == rowsNumber - 1 || column == 0 || column == columnsNumber - 1)) {
         grid[row][column] = wall;
       } else {
         grid[row][column] = emptySpace;
@@ -224,6 +244,11 @@ int main() {
       nextRow = objectCoordinates[0].first + directionRow;
       nextColumn = objectCoordinates[0].second + directionColumn;
 
+      if (wrapMode) {
+        nextRow = (nextRow + rowsNumber) % rowsNumber;
+        nextColumn = (nextColumn + columnsNumber) % columnsNumber;
+      }
+
       if (grid[nextRow][nextColumn] == wall) {
 
         cout << "\nGame Over! Wall colision.\n";
@@ -236,7 +261,7 @@ int main() {
 
       } else if (grid[nextRow][nextColumn] == apple) {
 
-        ++score;
+        score += 5;
 
         if (!generateApple(grid, objectCoordinates, rowsNumber, columnsNumber)) {
           cout << "\nYou win! No empty cells left.\n";
@@ -256,9 +281,45 @@ int main() {
 
           ++snakeLength;
 
-          if (!generateWall(grid, rowsNumber, columnsNumber)) {
-            cout << "\nYou win! No empty cells left.\n";
-            break;
+          if (wallMode) {
+            if (!generateWall(grid, rowsNumber, columnsNumber)) {
+              cout << "\nYou win! No empty cells left.\n";
+              break;
+            }
+          } 
+          if (rotationMode && (score % 10 == 0)) {
+
+            vector<vector<tileType>> rotatedGrid(columnsNumber, vector<tileType>(rowsNumber));
+
+            for (int row = 0; row < rowsNumber; ++row) {
+              for (int column = 0; column < columnsNumber; ++column) {
+                rotatedGrid[column][rowsNumber - 1 - row] = grid[row][column];
+              }
+            }
+
+            for (int objectIndex = 0; objectIndex < snakeLength; ++objectIndex) {
+              int oldRow = objectCoordinates[objectIndex].first;
+              int oldColumn = objectCoordinates[objectIndex].second;
+
+              objectCoordinates[objectIndex].first = oldColumn;
+              objectCoordinates[objectIndex].second = rowsNumber - 1 - oldRow;
+            }
+
+            int oldAppleRow = objectCoordinates.back().first;
+            int oldAppleColumn = objectCoordinates.back().second;
+
+            objectCoordinates.back().first = oldAppleColumn;
+            objectCoordinates.back().second = rowsNumber - 1 - oldAppleRow;
+
+            int oldDirectionRow = directionRow;
+
+            directionRow = directionColumn;
+            directionColumn = -oldDirectionRow;
+
+            grid.swap(rotatedGrid);
+
+            swap(rowsNumber, columnsNumber);
+
           }
         }
 
