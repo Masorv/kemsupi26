@@ -108,7 +108,7 @@ int main() {
   mt19937 gen(random_device{}());
   uniform_int_distribution <int> pieceIndexDistribution(0, 6);
   bool gameOver = false, input[4], rotateHold = false, forceDown = false;
-  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0;
+  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0, score = 0;
   vector <int> lines;
 
   while (!gameOver) {
@@ -161,6 +161,13 @@ int main() {
           }
         }
 
+        ++pieceCount;
+        if (pieceCount % 10 == 0) {
+          if (speed >= 0) {
+            --speed;
+          }
+        }
+
         for (int py = 0; py < 4; ++py) {
           if (currentY + py < fieldHeight - 1) {
             bool line = true;
@@ -176,6 +183,11 @@ int main() {
               lines.push_back(currentY + py);
             }
           }
+        }
+
+        score += 25;
+        if (!lines.empty()) {
+          score += (1 << lines.size()) * 100;
         }
 
         currentX = fieldWidth / 2;
@@ -203,6 +215,8 @@ int main() {
       }
     }
 
+    swprintf_s(&screen[2 * screenWidth + fieldWidth + 6], 16, L"SCORE: %8d", score);
+
     if (!lines.empty()) {
       WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
       this_thread::sleep_for(400ms);
@@ -220,6 +234,10 @@ int main() {
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
+
+  CloseHandle(console);
+  cout << "Game Over!!! Score: " << score << '\n';
+  system("pause");
 
   return 0;
 }
