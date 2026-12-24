@@ -107,8 +107,8 @@ int main() {
 
   mt19937 gen(random_device{}());
   uniform_int_distribution <int> pieceIndexDistribution(0, 6);
-  bool gameOver = false, input[4], rotateHold = false, forceDown = false;
-  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0, score = 0;
+  bool gameOver = false, input[5], rotateHold = false, forceDown = false, dropHold = false;
+  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0, score = 0, nextPiece = pieceIndexDistribution(gen);
   vector <int> lines;
 
   while (!gameOver) {
@@ -117,8 +117,8 @@ int main() {
     ++speedCount;
     forceDown = (speedCount == speed);
 
-    for (int k = 0; k < 4; ++k) {                          // R   L   D Z
-      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x27\x25\x28Z"[k]))) != 0;
+    for (int k = 0; k < 5; ++k) {                          // R   L   D Z  spacebar
+      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x27\x25\x28Z\x20"[k]))) != 0;
     }
 
     if (input[1]) {
@@ -146,6 +146,15 @@ int main() {
       }
     } else {
       rotateHold = false;
+    }
+
+    if (input[4]) {
+      while (!dropHold && doesPieceFit(currentPiece, currentRotation, currentX, currentY + 1)) {
+        ++currentY;
+      }
+      dropHold = true;
+    } else {
+      dropHold = false;
     }
 
     if (forceDown) {
@@ -193,7 +202,8 @@ int main() {
         currentX = fieldWidth / 2;
         currentY = 0;
         currentRotation = 0;
-        currentPiece = pieceIndexDistribution(gen);
+        currentPiece = nextPiece;
+        nextPiece = pieceIndexDistribution(gen);
 
         gameOver = !doesPieceFit(currentPiece, currentRotation, currentX, currentY);
       }
@@ -212,10 +222,14 @@ int main() {
         if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
           screen[(currentY + py + 2) * screenWidth + (currentX + px + 2)] = currentPiece + 65;
         }
+        if (tetromino[nextPiece][rotateTetromino(px, py, 0)] == L'X') {
+          screen[(py + 5) * screenWidth + (fieldWidth + px + 9)] = nextPiece + 65;
+        }
       }
     }
 
     swprintf_s(&screen[2 * screenWidth + fieldWidth + 6], 16, L"SCORE: %8d", score);
+    swprintf_s(&screen[4 * screenWidth + fieldWidth + 6], 12, L"Next piece:");
 
     if (!lines.empty()) {
       WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
