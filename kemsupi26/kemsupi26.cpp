@@ -5,6 +5,8 @@
 
 #include <iostream>
 #include <Windows.h>
+#include <thread>
+#include <chrono>
 
 using namespace std;
 
@@ -26,6 +28,26 @@ int rotateTetromino(int px, int py, int r){
   }
   return 0;
 } 
+
+bool doesPieceFit(int nTetromino, int nRotation, int nPosX, int nPosY) {
+  int pi, fi;
+  for (int px = 0; px < 4; ++px) {
+    for (int py = 0; py < 4; ++py) {
+      pi = rotateTetromino(px, py, nRotation);
+      fi = (nPosY + py) * fieldWidth + (nPosX + px);
+
+      if (nPosX + px >= 0 && nPosX + px < fieldWidth) {
+        if (nPosY + py >= 0 && nPosY + py < fieldHeight) {
+          if (tetromino[nTetromino][pi] == L'X' && field[fi] != 0) {
+            return false;
+          }
+        }
+      }
+    }
+  }
+
+  return true;
+}
 
 int main() {
   tetromino[0].append(L"..X.");
@@ -78,13 +100,46 @@ int main() {
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
 
-  bool gameOver = false;
+  bool gameOver = false, input[4];
+  int currentPiece = 0, currentRotation = 0, currentX = fieldWidth / 2, currentY = 0;
 
   while (!gameOver) {
+
+    this_thread::sleep_for(50ms);
+
+    for (int k = 0; k < 4; ++k) {                          // R   L   D Z
+      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x27\x25\x28Z"[k]))) != 0;
+    }
+
+    if (input[1]) {
+      if (doesPieceFit(currentPiece, currentRotation, currentX - 1, currentY)) {
+        --currentX;
+      }
+    }
+
+    if (input[0]) {
+      if (doesPieceFit(currentPiece, currentRotation, currentX + 1, currentY)) {
+        ++currentX;
+      }
+    }
+
+    if (input[2]) {
+      if (doesPieceFit(currentPiece, currentRotation, currentX , currentY + 1)) {
+        ++currentY;
+      }
+    }
 
     for (int x = 0; x < fieldWidth; ++x) {
       for (int y = 0; y < fieldHeight; ++y) {
         screen[(y + 2) * screenWidth + (x + 2)] = L" ABCDEFG=#"[field[y * fieldWidth + x]];
+      }
+    }
+
+    for (int px = 0; px < 4; px++) {
+      for (int py = 0; py < 4; py++) {
+        if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
+          screen[(currentY + py + 2) * screenWidth + (currentX + px + 2)] = currentPiece + 65;
+        }
       }
     }
 
