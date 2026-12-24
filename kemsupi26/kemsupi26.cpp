@@ -4,13 +4,14 @@
  ***********************************************/
 
 #include <iostream>
+#include <Windows.h>
 
 using namespace std;
 
+int screenWidth = 80, screenHeight = 30;
 wstring tetromino[7];
-int nFieldWidth = 12;
-int nFieldHeight = 18;
-unsigned char *pField = nullptr;
+int fieldWidth = 12, fieldHeight = 18;
+unsigned char *field = nullptr;
 
 int rotateTetromino(int px, int py, int r){
   switch (r % 4) {
@@ -62,11 +63,32 @@ int main() {
   tetromino[6].append(L".X..");
   tetromino[6].append(L".X..");
 
-  pField = new unsigned char[nFieldWidth * nFieldHeight];
-  for (int x = 0; x < nFieldWidth; ++x) {
-    for (int y = 0; y < nFieldHeight; ++y) {
-      pField[y * nFieldWidth + x] = (x == 0 || x == nFieldWidth - 1 || y == nFieldHeight - 1) ? 9 : 0;
+  field = new unsigned char[fieldWidth * fieldHeight];
+  for (int x = 0; x < fieldWidth; ++x) {
+    for (int y = 0; y < fieldHeight; ++y) {
+      field[y * fieldWidth + x] = (x == 0 || x == fieldWidth - 1 || y == fieldHeight - 1) ? 9 : 0;
     }
+  }
+
+  wchar_t *screen = new wchar_t[screenWidth * screenHeight];
+  for (int i = 0; i < screenWidth * screenHeight; ++i) {
+    screen[i] = L' ';
+  }
+  HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
+  SetConsoleActiveScreenBuffer(console);
+  DWORD bytesWritten = 0;
+
+  bool gameOver = false;
+
+  while (!gameOver) {
+
+    for (int x = 0; x < fieldWidth; ++x) {
+      for (int y = 0; y < fieldHeight; ++y) {
+        screen[(y + 2) * screenWidth + (x + 2)] = L" ABCDEFG=#"[field[y * fieldWidth + x]];
+      }
+    }
+
+    WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
 
   return 0;
