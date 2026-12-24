@@ -12,7 +12,7 @@
 
 using namespace std;
 
-int screenWidth = 80, screenHeight = 30;
+short screenWidth = 80, screenHeight = 30;
 wstring tetromino[7];
 int fieldWidth = 12, fieldHeight = 18;
 unsigned char *field = nullptr;
@@ -104,6 +104,11 @@ int main() {
   HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
+
+  SMALL_RECT rect = { 0, 0, screenWidth - 1, screenHeight - 1 };
+
+  SetConsoleWindowInfo(console, TRUE, &rect);
+  SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
   mt19937 gen(random_device{}());
   uniform_int_distribution <int> pieceIndexDistribution(0, 6);
@@ -224,6 +229,8 @@ int main() {
         }
         if (tetromino[nextPiece][rotateTetromino(px, py, 0)] == L'X') {
           screen[(py + 5) * screenWidth + (fieldWidth + px + 9)] = nextPiece + 65;
+        } else {
+          screen[(py + 5) * screenWidth + (fieldWidth + px + 9)] = ' ';
         }
       }
     }
