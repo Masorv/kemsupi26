@@ -12,35 +12,38 @@
 
 using namespace std;
 
-short screenWidth = 80, screenHeight = 30;
+short screenWidth = 80;
+short screenHeight = 30;
 wstring tetromino[7];
-int fieldWidth = 12, fieldHeight = 18;
+int fieldWidth = 12;
+int fieldHeight = 18;
 unsigned char *field = nullptr;
+int tetrominoSize = 4;
 
-int rotateTetromino(int px, int py, int r){
-  switch (r % 4) {
+int rotateTetromino(int pieceColumn, int pieceRow, int rotation){
+  switch (rotation % 4) {
   case 0:
-    return py * 4 + px;
+    return pieceRow * 4 + pieceColumn;
   case 1:
-    return 12 + py - (px * 4);
+    return 12 + pieceRow - (pieceColumn * 4);
   case 2:
-    return 15 - (py * 4) - px;
+    return 15 - (pieceRow * 4) - pieceColumn;
   case 3:
-    return 3 - py + (px * 4);
+    return 3 - pieceRow + (pieceColumn * 4);
   }
   return 0;
 } 
 
-bool doesPieceFit(int nTetromino, int nRotation, int nPosX, int nPosY) {
-  int pi, fi;
-  for (int px = 0; px < 4; ++px) {
-    for (int py = 0; py < 4; ++py) {
-      pi = rotateTetromino(px, py, nRotation);
-      fi = (nPosY + py) * fieldWidth + (nPosX + px);
+bool doesPieceFit(int piece, int rotation, int posX, int posY) {
+  int tetrominoIndex, fieldIndex;
+  for (int pieceColumn = 0; pieceColumn < tetrominoSize; ++pieceColumn) {
+    for (int pieceRow = 0; pieceRow < tetrominoSize; ++pieceRow) {
+      tetrominoIndex = rotateTetromino(pieceColumn, pieceRow, rotation);
+      fieldIndex = (posY + pieceRow) * fieldWidth + (posX + pieceColumn);
 
-      if (nPosX + px >= 0 && nPosX + px < fieldWidth) {
-        if (nPosY + py >= 0 && nPosY + py < fieldHeight) {
-          if (tetromino[nTetromino][pi] == L'X' && field[fi] != 0) {
+      if (posX + pieceColumn >= 0 && posX + pieceColumn < fieldWidth) {
+        if (posY + pieceRow >= 0 && posY + pieceRow < fieldHeight) {
+          if (tetromino[piece][tetrominoIndex] == L'X' && field[fieldIndex] != 0) {
             return false;
           }
         }
@@ -110,10 +113,10 @@ int main() {
   SetConsoleWindowInfo(console, TRUE, &rect);
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
-  mt19937 gen(random_device{}());
+  mt19937 generator(random_device{}());
   uniform_int_distribution <int> pieceIndexDistribution(0, 6);
   bool gameOver = false, input[5], rotateHold = false, forceDown = false, dropHold = false;
-  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0, score = 0, nextPiece = pieceIndexDistribution(gen);
+  int currentPiece = pieceIndexDistribution(generator), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0, score = 0, nextPiece = pieceIndexDistribution(generator);
   vector <int> lines;
 
   while (!gameOver) {
@@ -167,34 +170,34 @@ int main() {
         ++currentY;
       } else {
 
-        for (int px = 0; px < 4; ++px) {
-          for (int py = 0; py < 4; ++py) {
-            if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
-              field[(currentY + py) * fieldWidth + (currentX + px)] = currentPiece + 1;
+        for (int pieceColumn = 0; pieceColumn < 4; ++pieceColumn) {
+          for (int pieceRow = 0; pieceRow < 4; ++pieceRow) {
+            if (tetromino[currentPiece][rotateTetromino(pieceColumn, pieceRow, currentRotation)] == L'X') {
+              field[(currentY + pieceRow) * fieldWidth + (currentX + pieceColumn)] = currentPiece + 1;
             }
           }
         }
 
         ++pieceCount;
         if (pieceCount % 10 == 0) {
-          if (speed >= 0) {
+          if (speed >= 10) {
             --speed;
           }
         }
 
-        for (int py = 0; py < 4; ++py) {
-          if (currentY + py < fieldHeight - 1) {
+        for (int pieceRow = 0; pieceRow < 4; ++pieceRow) {
+          if (currentY + pieceRow < fieldHeight - 1) {
             bool line = true;
-            for (int px = 1; px < fieldWidth - 1; ++px) {
-              line &= (field[(currentY + py) * fieldWidth + px]) != 0;
+            for (int pieceColumn = 1; pieceColumn < fieldWidth - 1; ++pieceColumn) {
+              line &= (field[(currentY + pieceRow) * fieldWidth + pieceColumn]) != 0;
             }
 
             if (line) {
-              for (int px = 1; px < fieldWidth - 1; ++px) {
-                field[(currentY + py) * fieldWidth + px] = 8;
+              for (int pieceColumn = 1; pieceColumn < fieldWidth - 1; ++pieceColumn) {
+                field[(currentY + pieceRow) * fieldWidth + pieceColumn] = 8;
               }
 
-              lines.push_back(currentY + py);
+              lines.push_back(currentY + pieceRow);
             }
           }
         }
@@ -208,7 +211,7 @@ int main() {
         currentY = 0;
         currentRotation = 0;
         currentPiece = nextPiece;
-        nextPiece = pieceIndexDistribution(gen);
+        nextPiece = pieceIndexDistribution(generator);
 
         gameOver = !doesPieceFit(currentPiece, currentRotation, currentX, currentY);
       }
@@ -222,15 +225,15 @@ int main() {
       } 
     }
 
-    for (int px = 0; px < 4; ++px) {
-      for (int py = 0; py < 4; ++py) {
-        if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
-          screen[(currentY + py + 2) * screenWidth + (currentX + px + 2)] = currentPiece + 65;
+    for (int pieceColumn = 0; pieceColumn < 4; ++pieceColumn) {
+      for (int pieceRow = 0; pieceRow < 4; ++pieceRow) {
+        if (tetromino[currentPiece][rotateTetromino(pieceColumn, pieceRow, currentRotation)] == L'X') {
+          screen[(currentY + pieceRow + 2) * screenWidth + (currentX + pieceColumn + 2)] = currentPiece + 65;
         }
-        if (tetromino[nextPiece][rotateTetromino(px, py, 0)] == L'X') {
-          screen[(py + 5) * screenWidth + (fieldWidth + px + 9)] = nextPiece + 65;
+        if (tetromino[nextPiece][rotateTetromino(pieceColumn, pieceRow, 0)] == L'X') {
+          screen[(pieceRow + 5) * screenWidth + (fieldWidth + pieceColumn + 9)] = nextPiece + 65;
         } else {
-          screen[(py + 5) * screenWidth + (fieldWidth + px + 9)] = ' ';
+          screen[(pieceRow + 5) * screenWidth + (fieldWidth + pieceColumn + 9)] = ' ';
         }
       }
     }
@@ -243,11 +246,11 @@ int main() {
       this_thread::sleep_for(400ms);
 
       for (auto& v : lines) {
-        for (int px = 1; px < fieldWidth - 1; ++px) {
-          for (int py = v; py > 0; --py) {
-            field[py * fieldWidth + px] = field[(py - 1) * fieldWidth + px];
+        for (int pieceColumn = 1; pieceColumn < fieldWidth - 1; ++pieceColumn) {
+          for (int pieceRow = v; pieceRow > 0; --pieceRow) {
+            field[pieceRow * fieldWidth + pieceColumn] = field[(pieceRow - 1) * fieldWidth + pieceColumn];
           }
-          field[px] = 0;
+          field[pieceColumn] = 0;
         }
       }
       lines.clear();
