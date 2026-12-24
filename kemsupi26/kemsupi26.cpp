@@ -7,6 +7,8 @@
 #include <Windows.h>
 #include <thread>
 #include <chrono>
+#include <random>
+#include <vector>
 
 using namespace std;
 
@@ -86,6 +88,7 @@ int main() {
   tetromino[6].append(L".X..");
 
   field = new unsigned char[fieldWidth * fieldHeight];
+
   for (int x = 0; x < fieldWidth; ++x) {
     for (int y = 0; y < fieldHeight; ++y) {
       field[y * fieldWidth + x] = (x == 0 || x == fieldWidth - 1 || y == fieldHeight - 1) ? 9 : 0;
@@ -93,19 +96,26 @@ int main() {
   }
 
   wchar_t *screen = new wchar_t[screenWidth * screenHeight];
+
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
     screen[i] = L' ';
   }
+
   HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
 
-  bool gameOver = false, input[4];
-  int currentPiece = 0, currentRotation = 0, currentX = fieldWidth / 2, currentY = 0;
+  mt19937 gen(random_device{}());
+  uniform_int_distribution <int> pieceIndexDistribution(0, 6);
+  bool gameOver = false, input[4], rotateHold = false, forceDown = false;
+  int currentPiece = pieceIndexDistribution(gen), currentRotation = 0, currentX = fieldWidth / 2, currentY = 0, speed = 20, speedCount = 0, pieceCount = 0;
+  vector <int> lines;
 
   while (!gameOver) {
 
     this_thread::sleep_for(50ms);
+    ++speedCount;
+    forceDown = (speedCount == speed);
 
     for (int k = 0; k < 4; ++k) {                          // R   L   D Z
       input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x27\x25\x28Z"[k]))) != 0;
@@ -129,18 +139,83 @@ int main() {
       }
     }
 
+    if (input[3]) {
+      if (!rotateHold && doesPieceFit(currentPiece, currentRotation + 1, currentX, currentY)) {
+        ++currentRotation;
+        rotateHold = true;
+      }
+    } else {
+      rotateHold = false;
+    }
+
+    if (forceDown) {
+      if (doesPieceFit(currentPiece, currentRotation, currentX, currentY + 1)) {
+        ++currentY;
+      } else {
+
+        for (int px = 0; px < 4; ++px) {
+          for (int py = 0; py < 4; ++py) {
+            if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
+              field[(currentY + py) * fieldWidth + (currentX + px)] = currentPiece + 1;
+            }
+          }
+        }
+
+        for (int py = 0; py < 4; ++py) {
+          if (currentY + py < fieldHeight - 1) {
+            bool line = true;
+            for (int px = 1; px < fieldWidth - 1; ++px) {
+              line &= (field[(currentY + py) * fieldWidth + px]) != 0;
+            }
+
+            if (line) {
+              for (int px = 1; px < fieldWidth - 1; ++px) {
+                field[(currentY + py) * fieldWidth + px] = 8;
+              }
+
+              lines.push_back(currentY + py);
+            }
+          }
+        }
+
+        currentX = fieldWidth / 2;
+        currentY = 0;
+        currentRotation = 0;
+        currentPiece = pieceIndexDistribution(gen);
+
+        gameOver = !doesPieceFit(currentPiece, currentRotation, currentX, currentY);
+      }
+
+      speedCount = 0;
+    }
+
     for (int x = 0; x < fieldWidth; ++x) {
       for (int y = 0; y < fieldHeight; ++y) {
         screen[(y + 2) * screenWidth + (x + 2)] = L" ABCDEFG=#"[field[y * fieldWidth + x]];
-      }
+      } 
     }
 
-    for (int px = 0; px < 4; px++) {
-      for (int py = 0; py < 4; py++) {
+    for (int px = 0; px < 4; ++px) {
+      for (int py = 0; py < 4; ++py) {
         if (tetromino[currentPiece][rotateTetromino(px, py, currentRotation)] == L'X') {
           screen[(currentY + py + 2) * screenWidth + (currentX + px + 2)] = currentPiece + 65;
         }
       }
+    }
+
+    if (!lines.empty()) {
+      WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
+      this_thread::sleep_for(400ms);
+
+      for (auto& v : lines) {
+        for (int px = 1; px < fieldWidth - 1; ++px) {
+          for (int py = v; py > 0; --py) {
+            field[py * fieldWidth + px] = field[(py - 1) * fieldWidth + px];
+          }
+          field[px] = 0;
+        }
+      }
+      lines.clear();
     }
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
