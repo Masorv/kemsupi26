@@ -6,6 +6,8 @@
 #include <iostream>
 #include <Windows.h>
 #include <random>
+#include <thread>
+#include <chrono>
 #include <algorithm>
 #include <string>
 
@@ -16,6 +18,38 @@ short screenHeight = 30;
 int fieldWidth;
 int fieldHeight;
 int* field = nullptr;
+
+void moveTiles(int offset) {
+  if (offset != 1 && offset != -1 && offset != fieldWidth && offset != -fieldWidth) {
+    return;
+  }
+
+  vector<bool> merged(fieldWidth * fieldHeight, false);
+  long long score = 0;
+
+  int startX = offset == 1 ? fieldWidth - 2 : 1;
+  int startY = offset == fieldWidth ? fieldHeight - 2 : 1;
+  int stepX = offset == 1 ? -1 : 1;
+  int stepY = offset == fieldWidth ? -1 : 1;
+  int fieldIndex;
+
+  for (int y = startY; y > 0 && y < fieldHeight - 1; y += stepY) {
+    for (int x = startX; x > 0 && x < fieldWidth - 1; x += stepX) {
+      fieldIndex = y * fieldWidth + x;
+      if (field[fieldIndex] == 0) {
+        continue;
+      }
+
+      int nextIndex = fieldIndex + offset;
+      while (field[nextIndex] == 0) {
+        field[nextIndex] = field[fieldIndex];
+        field[fieldIndex] = 0;
+        fieldIndex = nextIndex;
+        nextIndex += offset;
+      }
+    }
+  }
+}
 
 void addTile(mt19937& generator) {
   vector<int> emptyCells;
@@ -29,6 +63,8 @@ void addTile(mt19937& generator) {
     field[emptyCells[cellIndexDistribution(generator)]] = 2;
   }
 }
+
+
 
 int main() {
   int target;
@@ -75,10 +111,38 @@ int main() {
   addTile(generator);
   addTile(generator);
 
-  bool gameOver = false;
+  bool gameOver = false, input[6] = {}, inputHold[6] = {}, canUndo = false, moved;
   int screenX, screenY, tile, wallWidth, textLength, offset, screenIndex;
+  long long score = 0, previousScore = 0, oldScore;
+  vector<int> previousField, oldField(fieldWidth * fieldHeight);
+  wstring status;
 
   while (!gameOver) {
+    this_thread::sleep_for(50ms);
+
+    for (int k = 0; k < 6; ++k) {                          // Up  R   L   D  Z escape
+      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x26\x27\x25\x28Z\x1B"[k]))) != 0;
+    }
+
+    if (input[5] && !inputHold[5]) {
+      break;
+    } else {
+      if (input[0] && !inputHold[0]) {
+        moveTiles(-fieldWidth);
+      }
+
+      if (input[1] && !inputHold[1]) {
+        moveTiles(1);
+      }
+
+      if (input[2] && !inputHold[2]) {
+        moveTiles(-1);
+      }
+
+      if (input[3] && !inputHold[3]) {
+        moveTiles(fieldWidth);
+      }
+    }
 
     for (int y = 0; y < fieldHeight; ++y) {
       for (int x = 0; x < fieldWidth; ++x) {
