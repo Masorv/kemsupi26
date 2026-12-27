@@ -136,6 +136,10 @@ int main() {
     if (input[5] && !inputHold[5]) {
       break;
     } else {
+      copy(field, field + fieldWidth * fieldHeight, oldField.begin());
+      long long oldScore = score;
+      bool moved = false;
+
       if (input[0] && !inputHold[0]) {
         score += moveTiles(-fieldWidth);
         moved = true;
@@ -154,6 +158,24 @@ int main() {
       if (input[3] && !inputHold[3]) {
         score += moveTiles(fieldWidth);
         moved = true;
+      }
+
+      if (input[4] && !inputHold[4]) {
+        if (canUndo) {
+          for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+            field[i] = previousField[i];
+          }
+          score = previousScore;
+          generator = previousGenerator;
+          canUndo = false;
+        }
+      }
+
+      if (moved) {
+        previousField = oldField;
+        previousScore = oldScore;
+        previousGenerator = generator;
+        canUndo = true;
       }
     }
 
