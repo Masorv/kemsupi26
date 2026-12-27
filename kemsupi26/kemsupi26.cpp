@@ -17,6 +17,19 @@ int fieldWidth;
 int fieldHeight;
 int* field = nullptr;
 
+void addTile(mt19937& generator) {
+  vector<int> emptyCells;
+  for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+    if (field[i] == 0) {
+      emptyCells.push_back(i);
+    }
+  }
+  if (!emptyCells.empty()) {
+    uniform_int_distribution<int> cellIndexDistribution(0, static_cast<int>(emptyCells.size()) - 1);
+    field[emptyCells[cellIndexDistribution(generator)]] = 2;
+  }
+}
+
 int main() {
   int target;
   cout << "Enter field height and width (1-20): ";
@@ -26,7 +39,7 @@ int main() {
   }
 
   cout << "Enter target (power of two, e.g. 128 or 2048): ";
-  while (!(cin >> target) || target < 2 || target >(1 << 30) || (target & (target - 1)) != 0) {
+  while (!(cin >> target) || target < 2 || target > (1 << 30) || (target & (target - 1)) != 0) {
     cout << "Invalid target!\n";
   }
 
@@ -53,25 +66,35 @@ int main() {
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
 
+  SMALL_RECT rect = { 0, 0, screenWidth - 1, screenHeight - 1 };
+
+  SetConsoleWindowInfo(console, TRUE, &rect);
+  SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
+
+  mt19937 generator(random_device{}()), previousGenerator;
+  addTile(generator);
+  addTile(generator);
+
   bool gameOver = false;
+  int screenX, screenY, tile, wallWidth, textLength, offset, screenIndex;
 
   while (!gameOver) {
 
     for (int y = 0; y < fieldHeight; ++y) {
       for (int x = 0; x < fieldWidth; ++x) {
-        int screenX = x == 0 ? 2 : 3 + (x - 1) * tileWidth;
-        int screenY = y + 2;
-        int tile = field[y * fieldWidth + x];
+        screenX = x == 0 ? 2 : 3 + (x - 1) * tileWidth;
+        screenY = y + 2;
+        tile = field[y * fieldWidth + x];
 
         if (tile == '#') {
-          int wallWidth = (x == 0 || x == fieldWidth - 1) ? 1 : tileWidth;
+          wallWidth = (x == 0 || x == fieldWidth - 1) ? 1 : tileWidth;
           for (int i = 0; i < wallWidth; ++i) {
             screen[screenY * screenWidth + screenX + i] = L'#';
           }
         } else {
-          int textLength = tile == 0 ? 1 : static_cast<int>(to_wstring(tile).size());
-          int offset = (tileWidth - textLength) / 2;
-          int screenIndex = screenY * screenWidth + screenX + offset;
+          textLength = tile == 0 ? 1 : static_cast<int>(to_wstring(tile).size());
+          offset = (tileWidth - textLength) / 2;
+          screenIndex = screenY * screenWidth + screenX + offset;
 
           if (tile == 0) {
             swprintf_s(&screen[screenIndex], textLength + 1, L".");
