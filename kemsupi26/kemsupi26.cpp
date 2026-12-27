@@ -10,6 +10,7 @@
 #include <chrono>
 #include <algorithm>
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -19,9 +20,9 @@ int fieldWidth;
 int fieldHeight;
 int* field = nullptr;
 
-void moveTiles(int offset) {
+long long moveTiles(int offset) {
   if (offset != 1 && offset != -1 && offset != fieldWidth && offset != -fieldWidth) {
-    return;
+    return 0;
   }
 
   vector<bool> merged(fieldWidth * fieldHeight, false);
@@ -31,7 +32,7 @@ void moveTiles(int offset) {
   int startY = offset == fieldWidth ? fieldHeight - 2 : 1;
   int stepX = offset == 1 ? -1 : 1;
   int stepY = offset == fieldWidth ? -1 : 1;
-  int fieldIndex;
+  int fieldIndex, nextIndex;
 
   for (int y = startY; y > 0 && y < fieldHeight - 1; y += stepY) {
     for (int x = startX; x > 0 && x < fieldWidth - 1; x += stepX) {
@@ -40,15 +41,23 @@ void moveTiles(int offset) {
         continue;
       }
 
-      int nextIndex = fieldIndex + offset;
+      nextIndex = fieldIndex + offset;
       while (field[nextIndex] == 0) {
         field[nextIndex] = field[fieldIndex];
         field[fieldIndex] = 0;
         fieldIndex = nextIndex;
         nextIndex += offset;
       }
+
+      if (field[nextIndex] != '#' && field[nextIndex] == field[fieldIndex] && !merged[nextIndex]) {
+        field[nextIndex] *= 2;
+        field[fieldIndex] = 0;
+        merged[nextIndex] = true;
+        score += field[nextIndex];
+      }
     }
   }
+  return score;
 }
 
 void addTile(mt19937& generator) {
@@ -128,20 +137,28 @@ int main() {
       break;
     } else {
       if (input[0] && !inputHold[0]) {
-        moveTiles(-fieldWidth);
+        score += moveTiles(-fieldWidth);
+        moved = true;
       }
 
       if (input[1] && !inputHold[1]) {
-        moveTiles(1);
+        score += moveTiles(1);
+        moved = true;
       }
 
       if (input[2] && !inputHold[2]) {
-        moveTiles(-1);
+        score += moveTiles(-1);
+        moved = true;
       }
 
       if (input[3] && !inputHold[3]) {
-        moveTiles(fieldWidth);
+        score += moveTiles(fieldWidth);
+        moved = true;
       }
+    }
+
+    for (int k = 0; k < 6; ++k) {
+      inputHold[k] = input[k];
     }
 
     for (int y = 0; y < fieldHeight; ++y) {
