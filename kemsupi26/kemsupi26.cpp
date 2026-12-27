@@ -104,7 +104,7 @@ int main() {
   }
 
   cout << "Enter target (power of two, e.g. 128 or 2048): ";
-  while (!(cin >> target) || target < 2 || target > (1 << 30) || (target & (target - 1)) != 0) {
+  while (!(cin >> target) || target < 2 || target >(1 << 30) || (target & (target - 1)) != 0) {
     cout << "Invalid target!\n";
   }
 
@@ -127,7 +127,6 @@ int main() {
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
     screen[i] = L' ';
   }
-  HANDLE originalConsole = GetStdHandle(STD_OUTPUT_HANDLE);
   HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
@@ -155,7 +154,8 @@ int main() {
 
     if (input[5] && !inputHold[5]) {
       break;
-    } else {
+    }
+    else {
       copy(field, field + fieldWidth * fieldHeight, oldField.begin());
       oldScore = score;
       moved = false;
@@ -227,7 +227,8 @@ int main() {
           for (int i = 0; i < wallWidth; ++i) {
             screen[screenY * screenWidth + screenX + i] = L'#';
           }
-        } else {
+        }
+        else {
           textLength = tile == 0 ? 1 : static_cast<int>(to_wstring(tile).size());
           offset = (tileWidth - textLength) / 2;
           screenIndex = screenY * screenWidth + screenX + offset;
@@ -247,7 +248,7 @@ int main() {
     scoreLength = 7 + static_cast<int>(to_wstring(score).size());
     swprintf_s(&screen[2 * screenWidth + panelX], scoreLength + 1, L"SCORE: %lld", score);
 
-    targetLength = 8 + static_cast<int>(to_wstring(target).size()); 
+    targetLength = 8 + static_cast<int>(to_wstring(target).size());
     swprintf_s(&screen[4 * screenWidth + panelX], targetLength + 1, L"TARGET: %d", target);
 
     swprintf_s(&screen[6 * screenWidth + panelX], 15, L"Arrows - move");
@@ -256,11 +257,12 @@ int main() {
 
     if (gameOver) {
       if (gameWon) {
-        swprintf_s(&screen[10 * screenWidth + 5], 9, L"You win!");
-        swprintf_s(&screen[11 * screenWidth + 5], 11, L"Press escape to exit");
-      } else {
-        swprintf_s(&screen[10 * screenWidth + 5], 11, L"Game over!");
-        swprintf_s(&screen[11 * screenWidth + 5], 11, L"Press escape to exit");
+        swprintf_s(&screen[10 * screenWidth + panelX - 3], 9, L"You win!");
+        swprintf_s(&screen[11 * screenWidth + panelX - 3], 21, L"Press escape to exit");
+      }
+      else {
+        swprintf_s(&screen[10 * screenWidth + panelX - 3], 11, L"Game over!");
+        swprintf_s(&screen[11 * screenWidth + panelX - 3], 21, L"Press escape to exit");
       }
     }
 
@@ -271,7 +273,6 @@ int main() {
     this_thread::sleep_for(50ms);
   }
 
-  SetConsoleActiveScreenBuffer(originalConsole);
   CloseHandle(console);
   delete[] screen;
   delete[] field;
