@@ -20,6 +20,26 @@ int fieldWidth;
 int fieldHeight;
 int* field = nullptr;
 
+bool canMove(int offset) {
+  if (offset != 1 && offset != -1 && offset != fieldWidth && offset != -fieldWidth) {
+    return false;
+  }
+
+  for (int y = 1; y < fieldHeight - 1; ++y) {
+    for (int x = 1; x < fieldWidth - 1; ++x) {
+      int fieldIndex = y * fieldWidth + x;
+      int nextIndex = fieldIndex + offset;
+
+      if (field[fieldIndex] != 0 && field[nextIndex] != '#') {
+        if (field[nextIndex] == 0 || field[nextIndex] == field[fieldIndex]) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 long long moveTiles(int offset) {
   if (offset != 1 && offset != -1 && offset != fieldWidth && offset != -fieldWidth) {
     return 0;
@@ -107,6 +127,7 @@ int main() {
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
     screen[i] = L' ';
   }
+  HANDLE originalConsole = GetStdHandle(STD_OUTPUT_HANDLE);
   HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
   SetConsoleActiveScreenBuffer(console);
   DWORD bytesWritten = 0;
@@ -120,11 +141,10 @@ int main() {
   addTile(generator);
   addTile(generator);
 
-  bool gameOver = false, input[6] = {}, inputHold[6] = {}, canUndo = false, moved;
-  int screenX, screenY, tile, wallWidth, textLength, offset, screenIndex;
+  bool gameOver = false, input[6] = {}, inputHold[6] = {}, canUndo = false, moved, gameWon = false;
+  int screenX, screenY, tile, wallWidth, textLength, offset, screenIndex, scoreLength, targetLength;
   long long score = 0, previousScore = 0, oldScore;
   vector<int> previousField, oldField(fieldWidth * fieldHeight);
-  wstring status;
 
   while (!gameOver) {
     this_thread::sleep_for(50ms);
@@ -137,25 +157,25 @@ int main() {
       break;
     } else {
       copy(field, field + fieldWidth * fieldHeight, oldField.begin());
-      long long oldScore = score;
-      bool moved = false;
+      oldScore = score;
+      moved = false;
 
-      if (input[0] && !inputHold[0]) {
+      if (input[0] && !inputHold[0] && canMove(-fieldWidth)) {
         score += moveTiles(-fieldWidth);
         moved = true;
       }
 
-      if (input[1] && !inputHold[1]) {
+      if (input[1] && !inputHold[1] && canMove(1)) {
         score += moveTiles(1);
         moved = true;
       }
 
-      if (input[2] && !inputHold[2]) {
+      if (input[2] && !inputHold[2] && canMove(-1)) {
         score += moveTiles(-1);
         moved = true;
       }
 
-      if (input[3] && !inputHold[3]) {
+      if (input[3] && !inputHold[3] && canMove(fieldWidth)) {
         score += moveTiles(fieldWidth);
         moved = true;
       }
@@ -176,11 +196,24 @@ int main() {
         previousScore = oldScore;
         previousGenerator = generator;
         canUndo = true;
+        addTile(generator);
       }
     }
 
     for (int k = 0; k < 6; ++k) {
       inputHold[k] = input[k];
+    }
+
+    for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+      if (field[i] != '#' && field[i] >= target) {
+        gameWon = true;
+      }
+    }
+
+    gameOver = gameWon || !(canMove(1) || canMove(-1) || canMove(fieldWidth) || canMove(-fieldWidth));
+
+    for (int i = 0; i < screenWidth * screenHeight; ++i) {
+      screen[i] = L' ';
     }
 
     for (int y = 0; y < fieldHeight; ++y) {
@@ -211,9 +244,46 @@ int main() {
       }
     }
 
+    scoreLength = 7 + static_cast<int>(to_wstring(score).size());
+    swprintf_s(&screen[2 * screenWidth + panelX], scoreLength + 1, L"SCORE: %lld", score);
+
+    targetLength = 8 + static_cast<int>(to_wstring(target).size()); 
+    swprintf_s(&screen[4 * screenWidth + panelX], targetLength + 1, L"TARGET: %d", target);
+
+    swprintf_s(&screen[6 * screenWidth + panelX], 15, L"Arrows - move");
+    swprintf_s(&screen[7 * screenWidth + panelX], 9, L"Z - undo");
+    swprintf_s(&screen[8 * screenWidth + panelX], 11, L"Esc - quit");
+
+    if (gameOver) {
+      if (gameWon) {
+        swprintf_s(&screen[10 * screenWidth + 5], 9, L"You win!");
+        swprintf_s(&screen[11 * screenWidth + 5], 11, L"Press escape to exit");
+      } else {
+        swprintf_s(&screen[10 * screenWidth + 5], 11, L"Game over!");
+        swprintf_s(&screen[11 * screenWidth + 5], 11, L"Press escape to exit");
+      }
+    }
+
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
 
+  while (gameOver && !(GetAsyncKeyState('\x1B') & 0x8000)) {
+    this_thread::sleep_for(50ms);
+  }
+
+  SetConsoleActiveScreenBuffer(originalConsole);
+  CloseHandle(console);
+  delete[] screen;
+  delete[] field;
+
+  system("cls");
+
+  if (gameOver) {
+    cout << (gameWon ? "You win! " : "Game over! ");
+  }
+  cout << "Score: " << score << '\n';
+
+  system("pause");
 
   return 0;
 }
