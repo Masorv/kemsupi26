@@ -6,6 +6,8 @@
 #include <iostream>
 #include <Windows.h>
 #include <vector>
+#include <thread>
+#include <chrono>
 
 using namespace std;
 
@@ -25,6 +27,33 @@ int fieldWidth, fieldHeight, robotIndex;
 tileType* field = nullptr;
 string tileSymbols = "#@$.*+ ";
 
+struct Move {
+  int dx, dy;
+  bool pushed;
+};
+
+int nextCell(int index, int dx, int dy) {
+  int x = index % fieldWidth + dx;
+  int y = index / fieldWidth + dy;
+  if (x < 0 || x >= fieldWidth || y < 0 || y >= fieldHeight) {
+    return -1;
+  }
+  return y * fieldWidth + x;
+}
+
+
+bool moveRobot(int dx, int dy, bool replay = false) {
+  int next = nextCell(robotIndex, dx, dy);
+  if (next == -1 || field[next] == wall) {
+    return false;
+  }
+
+  field[robotIndex] = emptySpace;
+  field[next] = robot;
+  robotIndex = next;
+  return true;
+}
+
 int main() {
   vector<string> rows = {
     "###########",
@@ -40,10 +69,11 @@ int main() {
   fieldHeight = static_cast<int>(rows.size());
   delete[] field;
   field = new tileType[fieldWidth * fieldHeight];
+  int index;
 
   for (int y = 0; y < fieldHeight; ++y) {
     for (int x = 0; x < fieldWidth; ++x) {
-      int index = y * fieldWidth + x;
+      index = y * fieldWidth + x;
       field[index] = static_cast<tileType>(tileSymbols.find(rows[y][x]));
       if (field[index] == robot || field[index] == robotOnTarget) {
         robotIndex = index;
@@ -64,14 +94,41 @@ int main() {
   SetConsoleWindowInfo(console, TRUE, &rect);
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
-  bool gameOver = false;
+  bool gameOver = false, replay = false;
+  int panelX = fieldWidth * 2 + 5;
+  bool input[8] = {}, inputHold[8] = {};
 
   while (!gameOver) {
+    this_thread::sleep_for(50ms);
+
+    for (int k = 0; k < 8; ++k) {                          // Up  R   L   D   escZR spacebar
+      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x26\x27\x25\x28\x1BZR\x20"[k]))) != 0;
+    }
+    if (input[4] && !inputHold[4]) {
+      break;
+    }
+    if (input[0] && !inputHold[0]) {
+      moveRobot(0, -1);
+    }
+    else if (input[1] && !inputHold[1]) {
+      moveRobot(1, 0);
+    }
+    else if (input[2] && !inputHold[2]) {
+      moveRobot(-1, 0);
+    }
+    else if (input[3] && !inputHold[3]) {
+      moveRobot(0, 1);
+    }
+
 
     for (int y = 0; y < fieldHeight; ++y) {
       for (int x = 0; x < fieldWidth; ++x) {
         screen[(y + 2) * screenWidth + x * 2 + 2] = tileSymbols[field[y * fieldWidth + x]];
       }
+    }
+
+    for (int k = 0; k < 8; ++k) {
+      inputHold[k] = input[k];
     }
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
