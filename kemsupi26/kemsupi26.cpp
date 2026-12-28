@@ -20,11 +20,15 @@ enum tileType {
   flagged
 };
 
+union CellContent {
+  int nearbyMines;
+  int mineNumber;
+};
+
 struct Cell {
   tileType state;
   bool isMine;
-  int nearbyMines;
-  int mineNumber;
+  CellContent content;
 };
 
 short screenWidth = 80;
@@ -36,11 +40,12 @@ Cell* field = nullptr;
 
 vector<int> getNeighbors(int index) {
   vector<int> neighbors;
-  int x = index % fieldWidth, y = index / fieldWidth;
+  int x = index % fieldWidth, y = index / fieldWidth, nextX, nextY;
   for (int dy = -1; dy <= 1; ++dy) {
     for (int dx = -1; dx <= 1; ++dx) {
       if (dx == 0 && dy == 0) continue;
-      int nextX = x + dx, nextY = y + dy;
+      nextX = x + dx;
+      nextY = y + dy;
       if (nextX >= 0 && nextX < fieldWidth && nextY >= 0 && nextY < fieldHeight) {
         neighbors.push_back(nextY * fieldWidth + nextX);
       }
@@ -56,7 +61,7 @@ int main() {
 
   for (int y = 0; y < fieldHeight; ++y) {
     for (int x = 0; x < fieldWidth; ++x) {
-      field[y * fieldWidth + x] = { closed, false, 0, 0 };
+      field[y * fieldWidth + x] = { closed, false,{ 0 } };
     }
   }
 
@@ -128,14 +133,14 @@ int main() {
           for (int i = 0; i < mineCount; ++i) {
             mineIndex = positions[i];
             field[mineIndex].isMine = true;
-            field[mineIndex].mineNumber = i + 1;
+            field[mineIndex].content.mineNumber = i + 1;
           }
 
           for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
             if (field[i].isMine) continue;
             for (int neighbor : getNeighbors(i)) {
               if (field[neighbor].isMine) {
-                ++field[i].nearbyMines;
+                ++field[i].content.nearbyMines;
               }
             }
           }
@@ -155,7 +160,7 @@ int main() {
             cells.pop();
             ++openedCount;
 
-            if (field[current].nearbyMines != 0) {
+            if (field[current].content.nearbyMines != 0) {
               continue;
             }
 
@@ -192,7 +197,7 @@ int main() {
         } else if (field[index].isMine) {
           screen[position] = L'*';
         } else {
-          screen[position] = static_cast<wchar_t>(L'0' + field[index].nearbyMines);
+          screen[position] = static_cast<wchar_t>(L'0' + field[index].content.nearbyMines);
         }
         if (x == currentX && y == currentY) {
           screen[position - 1] = L'[';
