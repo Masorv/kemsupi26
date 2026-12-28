@@ -5,9 +5,12 @@
 
 #include <iostream>
 #include <Windows.h>
-#include <vector>
-#include <thread>
 #include <chrono>
+#include <thread>
+#include <algorithm>
+#include <queue>
+#include <vector>
+#include <random>
 
 using namespace std;
 
@@ -28,7 +31,7 @@ short screenWidth = 80;
 short screenHeight = 30;
 int fieldWidth = 9;
 int fieldHeight = 8;
-const int mineCount = 10;
+int mineCount = 10;
 Cell* field = nullptr;
 
 vector<int> getNeighbors(int index) {
@@ -46,26 +49,9 @@ vector<int> getNeighbors(int index) {
   return neighbors;
 }
 
-void placeMines() {
-  int positions[mineCount] = { 2, 8, 13, 19, 25, 32, 39, 45, 59, 70 };
-
-  for (int i = 0; i < mineCount; ++i) {
-    int index = positions[i];
-    field[index].isMine = true;
-    field[index].mineNumber = i + 1;
-  }
-
-  for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
-    if (field[i].isMine) continue;
-    for (int neighbor : getNeighbors(i)) {
-      if (field[neighbor].isMine) {
-        ++field[i].nearbyMines;
-      }
-    }
-  }
-}
-
 int main() {
+  mt19937 generator(random_device{}());
+
   field = new Cell[fieldWidth * fieldHeight];
 
   for (int y = 0; y < fieldHeight; ++y) {
@@ -73,7 +59,6 @@ int main() {
       field[y * fieldWidth + x] = { closed, false, 0, 0 };
     }
   }
-  placeMines();
 
   wchar_t* screen = new wchar_t[screenWidth * screenHeight];
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
@@ -87,14 +72,15 @@ int main() {
 
   DWORD bytesWritten = 0;
 
-  SMALL_RECT rect = { 0, 0, screenWidth - 1, screenHeight - 1 };
+  SMALL_RECT rect = { 0, 0, static_cast<short>(screenWidth - 1), static_cast<short>(screenHeight - 1) };
 
   SetConsoleWindowInfo(console, TRUE, &rect);
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
-  bool gameOver = false, gameWon = false;
+  bool gameOver = false, gameWon = false, minesPlaced = false;
   bool input[7] = {}, inputHold[7] = {};
-  int currentX = 0, currentY = 0, index, openedCount = 0;
+  int currentX = 0, currentY = 0, index, openedCount = 0, mineIndex, current, row, position;
+  vector<int> positions;
 
   while (!gameOver) {
     this_thread::sleep_for(50ms);
@@ -129,13 +115,58 @@ int main() {
     } else if (input[5] && !inputHold[5]) {
       index = currentY * fieldWidth + currentX;
 
-      if (!(gameOver || field[index].state != closed)) {
+      if (field[index].state == closed) {
+        if (!minesPlaced) {
+          for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+            if (i != index) {
+              positions.push_back(i);
+            }
+          }
+
+          shuffle(positions.begin(), positions.end(), generator);
+
+          for (int i = 0; i < mineCount; ++i) {
+            mineIndex = positions[i];
+            field[mineIndex].isMine = true;
+            field[mineIndex].mineNumber = i + 1;
+          }
+
+          for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+            if (field[i].isMine) continue;
+            for (int neighbor : getNeighbors(i)) {
+              if (field[neighbor].isMine) {
+                ++field[i].nearbyMines;
+              }
+            }
+          }
+
+          minesPlaced = true;
+        }
 
         field[index].state = opened;
         if (field[index].isMine) {
           gameOver = true;
         } else {
-          ++openedCount;
+          queue<int> cells;
+          cells.push(index);
+
+          while (!cells.empty()) {
+            current = cells.front();
+            cells.pop();
+            ++openedCount;
+
+            if (field[current].nearbyMines != 0) {
+              continue;
+            }
+
+            for (int neighbor : getNeighbors(current)) {
+              if (field[neighbor].state == closed && !field[neighbor].isMine) {
+                field[neighbor].state = opened;
+                cells.push(neighbor);
+              }
+            }
+          }
+
           gameWon = openedCount == fieldWidth * fieldHeight - mineCount;
           gameOver = gameWon;
         }
@@ -147,33 +178,34 @@ int main() {
     }
 
     fill(screen, screen + screenWidth * screenHeight, L' ');
-    for (int x = 0; x < fieldWidth; ++x) {
-      screen[2 * screenWidth + 6 + x * 4] = L'1' + x;
-    }
     for (int y = 0; y < fieldHeight; ++y) {
-      int row = (4 + y * 2) * screenWidth;
-      screen[row + 2] = L'1' + y;
+      row = (4 + y * 2) * screenWidth;
       for (int x = 0; x < fieldWidth; ++x) {
-        int pos = row + 6 + x * 4;
-        if (gameOver && field[y * fieldWidth + x].isMine) {
-          screen[pos] = L'*';
-        } else if (field[y * fieldWidth + x].state == flagged) {
-          screen[pos] = L'F';
-        } else if (field[y * fieldWidth + x].state == closed) {
-          screen[pos] = L'#';
-        } else if (field[y * fieldWidth + x].isMine) {
-          screen[pos] = L'*';
+        position = row + 6 + x * 4;
+        index = y * fieldWidth + x;
+        if (gameOver && field[index].isMine) {
+          screen[position] = L'*';
+        } else if (field[index].state == flagged) {
+          screen[position] = L'F';
+        } else if (field[index].state == closed) {
+          screen[position] = L'#';
+        } else if (field[index].isMine) {
+          screen[position] = L'*';
         } else {
-          screen[pos] = static_cast<wchar_t>(L'0' + field[y * fieldWidth + x].nearbyMines);
+          screen[position] = static_cast<wchar_t>(L'0' + field[index].nearbyMines);
         }
         if (x == currentX && y == currentY) {
-          screen[pos - 1] = L'[';
-          screen[pos + 1] = L']';
+          screen[position - 1] = L'[';
+          screen[position + 1] = L']';
         }
       }
     }
 
-    WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
+    WriteConsoleOutputCharacterW(console, screen, screenWidth * screenHeight, { 0, 0 }, &bytesWritten);
+  }
+
+  while (gameOver && !(GetAsyncKeyState(VK_ESCAPE) & 0x8000)) {
+    this_thread::sleep_for(50ms);
   }
 
   CloseHandle(console);
