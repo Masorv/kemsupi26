@@ -122,6 +122,9 @@ bool moveRobot(int dx, int dy, bool replay = false) {
   field[robotIndex] = isTarget(field[robotIndex]) ? target : emptySpace;
   field[next] = isTarget(field[next]) ? robotOnTarget : robot;
   robotIndex = next;
+  if (!replay) {
+    history.push_back({ dx, dy, pushed });
+  }
   return true;
 }
 
@@ -226,21 +229,17 @@ int main() {
         replayTicks = 0;
         replay = replayStep < static_cast<int>(history.size());
       }
-    }
-    else if (input[5] && !inputHold[5]) {
+    } else if (input[5] && !inputHold[5]) {
       undoMove();
-    }
-    else if (input[6] && !inputHold[6] && !history.empty()) {
+    } else if (input[6] && !inputHold[6] && !history.empty()) {
       loadField(rows);
       replay = true;
       replayStep = 0;
       replayTicks = 0;
-    }
-    else if (input[7] && !inputHold[7]) {
+    } else if (input[7] && !inputHold[7]) {
       loadField(rows);
       history.clear();
-    }
-    else if (!hasWon()) {
+    } else if (!hasWon()) {
       if (input[0] && !inputHold[0]) {
         moveRobot(0, -1);
       }
@@ -266,7 +265,22 @@ int main() {
       }
     }
 
-    
+    swprintf_s(&screen[2 * screenWidth + panelX], 8 + static_cast<int>(to_wstring(moves).size()), L"MOVES: %d", moves);
+    swprintf_s(&screen[8 * screenWidth + panelX], 14, L"Arrows - move");
+    swprintf_s(&screen[4 * screenWidth + panelX], 29, L"@ Robot    $ Box    . Target");
+    swprintf_s(&screen[5 * screenWidth + panelX], 18, L"+ Robot on target");
+    swprintf_s(&screen[6 * screenWidth + panelX], 16, L"* Box on target");
+    swprintf_s(&screen[9 * screenWidth + panelX], 23, L"Z - undo    R - replay");
+    swprintf_s(&screen[10 * screenWidth + panelX], 16, L"Space - restart");
+    swprintf_s(&screen[11 * screenWidth + panelX], 11, L"Esc - quit");
+    if (replay) {
+      swprintf_s(&screen[13 * screenWidth + panelX], 15 + static_cast<int>(to_wstring(moves).size())
+        + static_cast<int>(history.size()), L"Replaying: %d / %d", moves, static_cast<int>(history.size()));
+    }
+    else if (hasWon()) {
+      swprintf_s(&screen[13 * screenWidth + panelX], 16, L"Level complete!");
+      swprintf_s(&screen[14 * screenWidth + panelX], 19, L"Z - undo last move");
+    }
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
