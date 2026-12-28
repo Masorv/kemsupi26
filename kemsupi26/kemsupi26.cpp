@@ -65,7 +65,13 @@ void placeMines() {
   }
 }
 
+void changeFlag(int index) {
+  if (field[index].state == opened) return;
+  field[index].state = field[index].state == flagged ? closed : flagged;
+}
+
 wchar_t getSymbol(int index) {
+  if (field[index].state == flagged) return L'F';
   if (field[index].state == closed) return L'#';
   if (field[index].isMine) return L'*';
   return static_cast<wchar_t>(L'0' + field[index].nearbyMines);
@@ -99,13 +105,13 @@ int main() {
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
   bool gameOver = false, selectColumn = false;
-  bool input[14] = {}, inputHold[14] = {};
+  bool input[7] = {}, inputHold[7] = {};
   int currentX = 0, currentY = 0;
 
   while (!gameOver) {
     this_thread::sleep_for(50ms);
 
-    for (int k = 0; k < 8; ++k) {                          // Up  R   L   D   esc ent F
+    for (int k = 0; k < 7; ++k) {                          // Up  R   L   D   esc ent F
       input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x26\x27\x25\x28\x1B\x0D\x46"[k]))) != 0;
     }
 
@@ -131,9 +137,11 @@ int main() {
         ++currentY;
       }
       selectColumn = false;
+    } else if (input[6] && !inputHold[6] && !selectColumn) {
+      changeFlag(currentY * fieldWidth + currentX);
     }
 
-    for (int k = 0; k < 16; ++k) {
+    for (int k = 0; k < 7; ++k) {
       inputHold[k] = input[k];
     }
 
@@ -157,6 +165,8 @@ int main() {
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
 
+  CloseHandle(console);
+  delete[] screen;
   delete[] field;
   return 0;
 }
