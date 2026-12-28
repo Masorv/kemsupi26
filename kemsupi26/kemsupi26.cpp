@@ -34,6 +34,8 @@ struct Move {
   bool pushed;
 };
 
+vector<Move> history;
+
 bool validLevel(const vector<string>& rows) {
   if (rows.empty() || rows.size() > 26 || rows[0].empty() || rows[0].size() > 22) {
     return false;
@@ -70,6 +72,24 @@ bool readLevel(const string& fileName, vector<string>& rows) {
   return file.eof() && validLevel(rows);
 }
 
+void loadField(const vector<string>& rows) {
+  fieldWidth = static_cast<int>(rows[0].size());
+  fieldHeight = static_cast<int>(rows.size());
+  delete[] field;
+  field = new tileType[fieldWidth * fieldHeight];
+  int index;
+
+  for (int y = 0; y < fieldHeight; ++y) {
+    for (int x = 0; x < fieldWidth; ++x) {
+      index = y * fieldWidth + x;
+      field[index] = static_cast<tileType>(tileSymbols.find(rows[y][x]));
+      if (field[index] == robot || field[index] == robotOnTarget) {
+        robotIndex = index;
+      }
+    }
+  }
+}
+
 bool isTarget(tileType tile) {
   return tile == target || tile == boxOnTarget || tile == robotOnTarget;
 }
@@ -103,6 +123,24 @@ bool moveRobot(int dx, int dy, bool replay = false) {
   field[next] = isTarget(field[next]) ? robotOnTarget : robot;
   robotIndex = next;
   return true;
+}
+
+void undoMove() {
+  if (history.empty()) return;
+  Move last = history.back();
+  history.pop_back();
+
+  int previous = nextCell(robotIndex, -last.dx, -last.dy);
+  if (last.pushed) {
+    int boxIndex = nextCell(robotIndex, last.dx, last.dy);
+    field[boxIndex] = isTarget(field[boxIndex]) ? target : emptySpace;
+    field[robotIndex] = isTarget(field[robotIndex]) ? boxOnTarget : box;
+  }
+  else {
+    field[robotIndex] = isTarget(field[robotIndex]) ? target : emptySpace;
+  }
+  robotIndex = previous;
+  field[robotIndex] = field[robotIndex] == target ? robotOnTarget : robot;
 }
 
 bool hasWon() {
@@ -151,21 +189,7 @@ int main() {
       << "Use # @ $ . + * and spaces, one robot and equal boxes and goals.\n";
   }
 
-  fieldWidth = static_cast<int>(rows[0].size());
-  fieldHeight = static_cast<int>(rows.size());
-  delete[] field;
-  field = new tileType[fieldWidth * fieldHeight];
-  int index;
-
-  for (int y = 0; y < fieldHeight; ++y) {
-    for (int x = 0; x < fieldWidth; ++x) {
-      index = y * fieldWidth + x;
-      field[index] = static_cast<tileType>(tileSymbols.find(rows[y][x]));
-      if (field[index] == robot || field[index] == robotOnTarget) {
-        robotIndex = index;
-      }
-    }
-  }
+  loadField(rows);
 
   wchar_t* screen = new wchar_t[screenWidth * screenHeight];
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
@@ -183,6 +207,7 @@ int main() {
   bool gameOver = false, replay = false;
   int panelX = fieldWidth * 2 + 5;
   bool input[8] = {}, inputHold[8] = {};
+  int replayStep = 0, replayTicks = 0;
 
   while (!gameOver) {
     this_thread::sleep_for(50ms);
@@ -193,19 +218,47 @@ int main() {
     if (input[4] && !inputHold[4]) {
       break;
     }
-    if (!hasWon()) {
+    if (replay) {
+      if (++replayTicks >= 6) {
+        Move step = history[replayStep];
+        moveRobot(step.dx, step.dy, true);
+        ++replayStep;
+        replayTicks = 0;
+        replay = replayStep < static_cast<int>(history.size());
+      }
+    }
+    else if (input[5] && !inputHold[5]) {
+      undoMove();
+    }
+    else if (input[6] && !inputHold[6] && !history.empty()) {
+      loadField(rows);
+      replay = true;
+      replayStep = 0;
+      replayTicks = 0;
+    }
+    else if (input[7] && !inputHold[7]) {
+      loadField(rows);
+      history.clear();
+    }
+    else if (!hasWon()) {
       if (input[0] && !inputHold[0]) {
         moveRobot(0, -1);
-      } else if (input[1] && !inputHold[1]) {
+      }
+      else if (input[1] && !inputHold[1]) {
         moveRobot(1, 0);
-      } else if (input[2] && !inputHold[2]) {
+      }
+      else if (input[2] && !inputHold[2]) {
         moveRobot(-1, 0);
-      } else if (input[3] && !inputHold[3]) {
+      }
+      else if (input[3] && !inputHold[3]) {
         moveRobot(0, 1);
       }
     }
     
-
+    int moves = replay ? replayStep : static_cast<int>(history.size());
+    for (int k = 0; k < 8; ++k) {
+      inputHold[k] = input[k];
+    }
 
     for (int y = 0; y < fieldHeight; ++y) {
       for (int x = 0; x < fieldWidth; ++x) {
@@ -213,9 +266,7 @@ int main() {
       }
     }
 
-    for (int k = 0; k < 8; ++k) {
-      inputHold[k] = input[k];
-    }
+    
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
