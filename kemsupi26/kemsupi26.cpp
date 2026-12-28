@@ -32,6 +32,10 @@ struct Move {
   bool pushed;
 };
 
+bool isTarget(tileType tile) {
+  return tile == target || tile == boxOnTarget || tile == robotOnTarget;
+}
+
 int nextCell(int index, int dx, int dy) {
   int x = index % fieldWidth + dx;
   int y = index / fieldWidth + dy;
@@ -48,9 +52,27 @@ bool moveRobot(int dx, int dy, bool replay = false) {
     return false;
   }
 
-  field[robotIndex] = emptySpace;
-  field[next] = robot;
+  bool pushed = field[next] == box || field[next] == boxOnTarget;
+  if (pushed) {
+    int behind = nextCell(next, dx, dy);
+    if (behind == -1 || (field[behind] != emptySpace && field[behind] != target)) {
+      return false;
+    }
+    field[behind] = field[behind] == target ? boxOnTarget : box;
+  }
+
+  field[robotIndex] = isTarget(field[robotIndex]) ? target : emptySpace;
+  field[next] = isTarget(field[next]) ? robotOnTarget : robot;
   robotIndex = next;
+  return true;
+}
+
+bool hasWon() {
+  for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+    if (field[i] == box) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -107,18 +129,18 @@ int main() {
     if (input[4] && !inputHold[4]) {
       break;
     }
-    if (input[0] && !inputHold[0]) {
-      moveRobot(0, -1);
+    if (!hasWon()) {
+      if (input[0] && !inputHold[0]) {
+        moveRobot(0, -1);
+      } else if (input[1] && !inputHold[1]) {
+        moveRobot(1, 0);
+      } else if (input[2] && !inputHold[2]) {
+        moveRobot(-1, 0);
+      } else if (input[3] && !inputHold[3]) {
+        moveRobot(0, 1);
+      }
     }
-    else if (input[1] && !inputHold[1]) {
-      moveRobot(1, 0);
-    }
-    else if (input[2] && !inputHold[2]) {
-      moveRobot(-1, 0);
-    }
-    else if (input[3] && !inputHold[3]) {
-      moveRobot(0, 1);
-    }
+    
 
 
     for (int y = 0; y < fieldHeight; ++y) {
