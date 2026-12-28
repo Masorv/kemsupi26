@@ -8,6 +8,8 @@
 #include <vector>
 #include <thread>
 #include <chrono>
+#include <string>
+#include <fstream>
 
 using namespace std;
 
@@ -31,6 +33,42 @@ struct Move {
   int dx, dy;
   bool pushed;
 };
+
+bool validLevel(const vector<string>& rows) {
+  if (rows.empty() || rows.size() > 26 || rows[0].empty() || rows[0].size() > 22) {
+    return false;
+  }
+
+  int robots = 0, boxes = 0, goals = 0;
+  for (const string& row : rows) {
+    if (row.size() != rows[0].size() || row.find_first_not_of(tileSymbols) != string::npos) {
+      return false;
+    }
+    for (char tile : row) {
+      if (tile == '@' || tile == '+') ++robots;
+      if (tile == '$' || tile == '*') ++boxes;
+      if (tile == '.' || tile == '+' || tile == '*') ++goals;
+    }
+  }
+  return robots == 1 && boxes > 0 && boxes == goals;
+}
+
+bool readLevel(const string& fileName, vector<string>& rows) {
+  ifstream file(fileName);
+  if (!file) return false;
+
+  rows.clear();
+  string row;
+  while (getline(file, row)) {
+    if (!row.empty() && row.back() == '\r') row.pop_back();
+    if (rows.empty() && row.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+      row.erase(0, 3);
+    }
+    rows.push_back(row);
+    if (rows.size() > 26) return false;
+  }
+  return file.eof() && validLevel(rows);
+}
 
 bool isTarget(tileType tile) {
   return tile == target || tile == boxOnTarget || tile == robotOnTarget;
@@ -86,6 +124,32 @@ int main() {
     "#    #    #",
     "###########"
   };
+
+  cout << "1 - Built-in level\n"
+    <<"2 - Load level.txt\n"
+    <<"3 - Load another file\n";
+
+  short choice;
+  string fileName;
+  while (true) {
+    cout << "Select level: ";
+    if (!(cin>>choice)) return 0;
+    if (choice == 1) break;
+    if (choice != 2 && choice != 3) continue;
+
+    fileName = "level.txt";
+    if (choice == 4) {
+      cout << "File path: ";
+      if (!getline(cin, fileName)) return 0;
+    }
+    vector<string> newRows;
+    if (readLevel(fileName, newRows)) {
+      rows = newRows;
+      break;
+    }
+    cout << "Cannot read level. Use a rectangle up to 22 columns and 26 rows.\n"
+      << "Use # @ $ . + * and spaces, one robot and equal boxes and goals.\n";
+  }
 
   fieldWidth = static_cast<int>(rows[0].size());
   fieldHeight = static_cast<int>(rows.size());
@@ -155,6 +219,11 @@ int main() {
 
     WriteConsoleOutputCharacter(console, screen, screenWidth * screenHeight, { 0,0 }, &bytesWritten);
   }
+
+  CloseHandle(console);
+  delete[] screen;
+  delete[] field;
+  field = nullptr;
 
   return 0;
 }
