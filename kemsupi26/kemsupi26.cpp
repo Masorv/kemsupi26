@@ -5,6 +5,7 @@
 
 #include <iostream>
 #include <Windows.h>
+#include <vector>
 
 using namespace std;
 
@@ -25,19 +26,41 @@ short screenWidth = 80;
 short screenHeight = 30;
 int fieldWidth = 9;
 int fieldHeight = 8;
-int mineCount = 10;
+const int mineCount = 10;
 Cell* field = nullptr;
 
+vector<int> getNeighbors(int index) {
+  vector<int> neighbors;
+  int x = index % fieldWidth, y = index / fieldWidth;
+  for (int dy = -1; dy <= 1; ++dy) {
+    for (int dx = -1; dx <= 1; ++dx) {
+      if (dx == 0 && dy == 0) continue;
+      int nextX = x + dx, nextY = y + dy;
+      if (nextX >= 0 && nextX < fieldWidth && nextY >= 0 && nextY < fieldHeight) {
+        neighbors.push_back(nextY * fieldWidth + nextX);
+      }
+    }
+  }
+  return neighbors;
+}
+
 void placeMines() {
-  int positions[10] = { 2, 8, 13, 19, 25, 32, 39, 45, 59, 70 };
-  int index;
+  int positions[mineCount] = { 2, 8, 13, 19, 25, 32, 39, 45, 59, 70 };
 
   for (int i = 0; i < mineCount; ++i) {
-    index = positions[i];
+    int index = positions[i];
     field[index].isMine = true;
     field[index].mineNumber = i + 1;
   }
 
+  for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
+    if (field[i].isMine) continue;
+    for (int neighbor : getNeighbors(i)) {
+      if (field[neighbor].isMine) {
+        ++field[i].nearbyMines;
+      }
+    }
+  }
 }
 
 int main() {
