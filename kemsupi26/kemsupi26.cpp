@@ -36,14 +36,14 @@ struct Move {
 
 vector<Move> history;
 
-bool validLevel(const vector<string>& rows) {
-  if (rows.empty() || rows.size() > 26 || rows[0].empty() || rows[0].size() > 22) {
+bool validLevel(const vector<string>& checkedField) {
+  if (checkedField.empty() || checkedField.size() > 26 || checkedField[0].empty() || checkedField[0].size() > 22) {
     return false;
   }
 
   int robots = 0, boxes = 0, goals = 0;
-  for (const string& row : rows) {
-    if (row.size() != rows[0].size() || row.find_first_not_of(tileSymbols) != string::npos) {
+  for (const string& row : checkedField) {
+    if (row.size() != checkedField[0].size() || row.find_first_not_of(tileSymbols) != string::npos) {
       return false;
     }
     for (char tile : row) {
@@ -55,26 +55,26 @@ bool validLevel(const vector<string>& rows) {
   return robots == 1 && boxes > 0 && boxes == goals;
 }
 
-bool readLevel(const string& fileName, vector<string>& rows) {
+bool readLevel(const string& fileName, vector<string>& staticField) {
   ifstream file(fileName);
   if (!file) return false;
 
-  rows.clear();
+  staticField.clear();
   string row;
   while (getline(file, row)) {
     if (!row.empty() && row.back() == '\r') row.pop_back();
-    if (rows.empty() && row.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+    if (staticField.empty() && row.compare(0, 3, "\xEF\xBB\xBF") == 0) {
       row.erase(0, 3);
     }
-    rows.push_back(row);
-    if (rows.size() > 26) return false;
+    staticField.push_back(row);
+    if (staticField.size() > 26) return false;
   }
-  return file.eof() && validLevel(rows);
+  return file.eof() && validLevel(staticField);
 }
 
-void loadField(const vector<string>& rows) {
-  fieldWidth = static_cast<int>(rows[0].size());
-  fieldHeight = static_cast<int>(rows.size());
+void loadField(const vector<string>& staticField) {
+  fieldWidth = static_cast<int>(staticField[0].size());
+  fieldHeight = static_cast<int>(staticField.size());
   delete[] field;
   field = new tileType[fieldWidth * fieldHeight];
   int index;
@@ -82,7 +82,7 @@ void loadField(const vector<string>& rows) {
   for (int y = 0; y < fieldHeight; ++y) {
     for (int x = 0; x < fieldWidth; ++x) {
       index = y * fieldWidth + x;
-      field[index] = static_cast<tileType>(tileSymbols.find(rows[y][x]));
+      field[index] = static_cast<tileType>(tileSymbols.find(staticField[y][x]));
       if (field[index] == robot || field[index] == robotOnTarget) {
         robotIndex = index;
       }
@@ -147,8 +147,8 @@ void undoMove() {
 }
 
 bool hasWon() {
-  for (int i = 0; i < fieldWidth * fieldHeight; ++i) {
-    if (field[i] == box) {
+  for (int tileIndex = 0; tileIndex < fieldWidth * fieldHeight; ++tileIndex) {
+    if (field[tileIndex] == box) {
       return false;
     }
   }
@@ -156,7 +156,7 @@ bool hasWon() {
 }
 
 int main() {
-  vector<string> rows = {
+  vector<string> staticField = {
     "###########",
     "#    #    #",
     "#  $   .  #",
@@ -185,14 +185,14 @@ int main() {
     }
     vector<string> newRows;
     if (readLevel(fileName, newRows)) {
-      rows = newRows;
+      staticField = newRows;
       break;
     }
     cout << "Cannot read level. Use a rectangle up to 22 columns and 26 rows.\n"
       << "Use # @ $ . + * and spaces, one robot and equal boxes and goals.\n";
   }
 
-  loadField(rows);
+  loadField(staticField);
 
   wchar_t* screen = new wchar_t[screenWidth * screenHeight];
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
@@ -232,12 +232,12 @@ int main() {
     } else if (input[5] && !inputHold[5]) {
       undoMove();
     } else if (input[6] && !inputHold[6] && !history.empty()) {
-      loadField(rows);
+      loadField(staticField);
       replay = true;
       replayStep = 0;
       replayTicks = 0;
     } else if (input[7] && !inputHold[7]) {
-      loadField(rows);
+      loadField(staticField);
       history.clear();
     } else if (!hasWon()) {
       if (input[0] && !inputHold[0]) {
