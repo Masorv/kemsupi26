@@ -63,6 +63,12 @@ void placeMines() {
   }
 }
 
+wchar_t getSymbol(int index) {
+  if (field[index].state == closed) return L'#';
+  if (field[index].isMine) return L'*';
+  return static_cast<wchar_t>(L'0' + field[index].nearbyMines);
+}
+
 int main() {
   field = new Cell[fieldWidth * fieldHeight];
 
@@ -87,12 +93,23 @@ int main() {
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
   bool gameOver = false;
+  int currentX = 0, currentY = 0;
 
   while (!gameOver) {
 
+    for (int x = 0; x < fieldWidth; ++x) {
+      screen[2 * screenWidth + 6 + x * 4] = L'1' + x;
+    }
     for (int y = 0; y < fieldHeight; ++y) {
+      int row = (4 + y * 2) * screenWidth;
+      screen[row + 2] = L'1' + y;
       for (int x = 0; x < fieldWidth; ++x) {
-        screen[(y + 2) * screenWidth + x * 2 + 2] = (field[y * fieldWidth + x].state == closed) ? L'#' : L' ';
+        int pos = row + 6 + x * 4;
+        screen[pos] = getSymbol(y * fieldWidth + x);
+        if (x == currentX && y == currentY) {
+          screen[pos - 1] = L'[';
+          screen[pos + 1] = L']';
+        }
       }
     }
 
