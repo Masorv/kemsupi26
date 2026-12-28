@@ -25,7 +25,20 @@ short screenWidth = 80;
 short screenHeight = 30;
 int fieldWidth = 9;
 int fieldHeight = 8;
+int mineCount = 10;
 Cell* field = nullptr;
+
+void placeMines() {
+  int positions[10] = { 2, 8, 13, 19, 25, 32, 39, 45, 59, 70 };
+  int index;
+
+  for (int i = 0; i < mineCount; ++i) {
+    index = positions[i];
+    field[index].isMine = true;
+    field[index].mineNumber = i + 1;
+  }
+
+}
 
 int main() {
   field = new Cell[fieldWidth * fieldHeight];
@@ -35,6 +48,7 @@ int main() {
       field[y * fieldWidth + x] = { closed, false, 0, 0 };
     }
   }
+  placeMines();
 
   wchar_t* screen = new wchar_t[screenWidth * screenHeight];
   for (int i = 0; i < screenWidth * screenHeight; ++i) {
