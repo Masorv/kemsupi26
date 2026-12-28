@@ -6,6 +6,8 @@
 #include <iostream>
 #include <Windows.h>
 #include <vector>
+#include <thread>
+#include <chrono>
 
 using namespace std;
 
@@ -85,6 +87,10 @@ int main() {
   }
   HANDLE console = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL, CONSOLE_TEXTMODE_BUFFER, NULL);
   SetConsoleActiveScreenBuffer(console);
+
+  CONSOLE_CURSOR_INFO cursor = { 1, FALSE };
+  SetConsoleCursorInfo(console, &cursor);
+
   DWORD bytesWritten = 0;
 
   SMALL_RECT rect = { 0, 0, screenWidth - 1, screenHeight - 1 };
@@ -92,11 +98,46 @@ int main() {
   SetConsoleWindowInfo(console, TRUE, &rect);
   SetConsoleScreenBufferSize(console, { screenWidth, screenHeight });
 
-  bool gameOver = false;
+  bool gameOver = false, selectColumn = false;
+  bool input[14] = {}, inputHold[14] = {};
   int currentX = 0, currentY = 0;
 
   while (!gameOver) {
+    this_thread::sleep_for(50ms);
 
+    for (int k = 0; k < 8; ++k) {                          // Up  R   L   D   esc ent F
+      input[k] = (0x8000 & GetAsyncKeyState((unsigned char)("\x26\x27\x25\x28\x1B\x0D\x46"[k]))) != 0;
+    }
+
+    if (input[4]) {
+      break;
+    } else if (input[0] && !inputHold[0]) {
+      if (currentY > 0) {
+        --currentY;
+      } 
+      selectColumn = false;
+    } else if (input[1] && !inputHold[1]) {
+      if (currentX < fieldWidth - 1) {
+        ++currentX;
+      }
+      selectColumn = false;
+    } else if (input[2] && !inputHold[2]) {
+      if (currentX > 0) {
+        --currentX;
+      }
+      selectColumn = false;
+    } else if (input[3] && !inputHold[3]) {
+      if (currentY < fieldHeight - 1) {
+        ++currentY;
+      }
+      selectColumn = false;
+    }
+
+    for (int k = 0; k < 16; ++k) {
+      inputHold[k] = input[k];
+    }
+
+    fill(screen, screen + screenWidth * screenHeight, L' ');
     for (int x = 0; x < fieldWidth; ++x) {
       screen[2 * screenWidth + 6 + x * 4] = L'1' + x;
     }
