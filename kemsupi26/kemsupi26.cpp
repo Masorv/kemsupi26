@@ -10,6 +10,7 @@
 #include <chrono>
 #include <string>
 #include <fstream>
+#include <stdexcept>
 
 using namespace std;
 
@@ -47,9 +48,15 @@ bool validLevel(const vector<string>& checkedField) {
       return false;
     }
     for (char tile : row) {
-      if (tile == '@' || tile == '+') ++robots;
-      if (tile == '$' || tile == '*') ++boxes;
-      if (tile == '.' || tile == '+' || tile == '*') ++goals;
+      if (tile == '@' || tile == '+') {
+        ++robots;
+      }
+      if (tile == '$' || tile == '*') {
+        ++boxes;
+      }
+      if (tile == '.' || tile == '+' || tile == '*') {
+        ++goals;
+      }
     }
   }
   return robots == 1 && boxes > 0 && boxes == goals;
@@ -57,7 +64,9 @@ bool validLevel(const vector<string>& checkedField) {
 
 bool readLevel(const string& fileName, vector<string>& staticField) {
   ifstream file(fileName);
-  if (!file) return false;
+  if (!file) {
+    return false;
+  }
 
   staticField.clear();
   string row;
@@ -67,7 +76,9 @@ bool readLevel(const string& fileName, vector<string>& staticField) {
       row.erase(0, 3);
     }
     staticField.push_back(row);
-    if (staticField.size() > 26) return false;
+    if (staticField.size() > 26) {
+      return false;
+    }
   }
   return file.eof() && validLevel(staticField);
 }
@@ -129,7 +140,9 @@ bool moveRobot(int dx, int dy, bool replay = false) {
 }
 
 void undoMove() {
-  if (history.empty()) return;
+  if (history.empty()) {
+    return;
+  }
   Move last = history.back();
   history.pop_back();
 
@@ -138,8 +151,7 @@ void undoMove() {
     int boxIndex = nextCell(robotIndex, last.dx, last.dy);
     field[boxIndex] = isTarget(field[boxIndex]) ? target : emptySpace;
     field[robotIndex] = isTarget(field[robotIndex]) ? boxOnTarget : box;
-  }
-  else {
+  } else {
     field[robotIndex] = isTarget(field[robotIndex]) ? target : emptySpace;
   }
   robotIndex = previous;
@@ -174,14 +186,29 @@ int main() {
   string fileName;
   while (true) {
     cout << "Select level: ";
-    if (!(cin>>choice)) return 0;
-    if (choice == 1) break;
-    if (choice != 2 && choice != 3) continue;
+    try {
+      if (!(cin >> choice)) {
+        throw invalid_argument ("Invalid input");
+      }
+    } 
+    catch (invalid_argument& error) {
+      cerr << error.what() << '\n';
+      return 1;
+    }
+    
+    if (choice == 1) {
+      break;
+    }
+    if (choice != 2 && choice != 3) {
+      continue;
+    }
 
     fileName = "level.txt";
-    if (choice == 4) {
+    if (choice == 3) {
       cout << "File path: ";
-      if (!getline(cin, fileName)) return 0;
+      if (!getline(cin, fileName)) {
+        return 0;
+      }
     }
     vector<string> newRows;
     if (readLevel(fileName, newRows)) {
