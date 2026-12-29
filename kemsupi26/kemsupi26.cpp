@@ -206,7 +206,7 @@ int main() {
     fileName = "level.txt";
     if (choice == 3) {
       cout << "File path: ";
-      if (!getline(cin, fileName)) {
+      if (!getline(cin >> ws, fileName)) {
         return 0;
       }
     }
@@ -269,14 +269,11 @@ int main() {
     } else if (!hasWon()) {
       if (input[0] && !inputHold[0]) {
         moveRobot(0, -1);
-      }
-      else if (input[1] && !inputHold[1]) {
+      } else if (input[1] && !inputHold[1]) {
         moveRobot(1, 0);
-      }
-      else if (input[2] && !inputHold[2]) {
+      } else if (input[2] && !inputHold[2]) {
         moveRobot(-1, 0);
-      }
-      else if (input[3] && !inputHold[3]) {
+      } else if (input[3] && !inputHold[3]) {
         moveRobot(0, 1);
       }
     }
@@ -303,8 +300,7 @@ int main() {
     if (replay) {
       swprintf_s(&screen[13 * screenWidth + panelX], 15 + static_cast<int>(to_wstring(moves).size())
         + static_cast<int>(history.size()), L"Replaying: %d / %d", moves, static_cast<int>(history.size()));
-    }
-    else if (hasWon()) {
+    } else if (hasWon()) {
       swprintf_s(&screen[13 * screenWidth + panelX], 16, L"Level complete!");
       swprintf_s(&screen[14 * screenWidth + panelX], 19, L"Z - undo last move");
     }
